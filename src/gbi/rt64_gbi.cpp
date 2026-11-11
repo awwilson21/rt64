@@ -494,7 +494,31 @@ namespace RT64 {
 
         // [wcw] aki-roadmap#282: a hack's text (hooks in its padding) misses, its stock data names the ucode.
         const size_t dataInstances = (dataSegmentIndex >= 0) ? dataSegments[dataSegmentIndex].instances.size() : 0;
-        const WcwLogic::GbiPick pick = WcwLogic::gbiPick(textSegmentIndex >= 0, dataSegmentIndex >= 0, matchingInstance != nullptr, dataInstances);
+
+        // [wcw] aki-roadmap#306: when no hash decides, the ucode's own name string (in its data segment) may name an
+        // instance. Only read on a miss.
+        WcwLogic::GbiPick pick = WcwLogic::gbiPick(textSegmentIndex >= 0, dataSegmentIndex >= 0, matchingInstance != nullptr, dataInstances);
+        const GBIInstance *namedInstance = nullptr;
+        std::string ucodeName;
+        if (pick == WcwLogic::GbiPick::None) {
+            ucodeName = ucodeNameInData(RDRAM, dataAddress);
+            namedInstance = findInstanceByName(WcwLogic::gbiInstanceNameFromUcodeName(ucodeName));
+            if ((namedInstance != nullptr) && (dataSegmentIndex >= 0)) {
+                // a data hash that narrowed the choice to several instances: the name only picks among them
+                const auto &candidates = dataSegments[dataSegmentIndex].instances;
+                if (std::find(candidates.begin(), candidates.end(), namedInstance) == candidates.end()) {
+                    namedInstance = nullptr;
+                }
+            }
+            pick = WcwLogic::gbiPick(textSegmentIndex >= 0, dataSegmentIndex >= 0, matchingInstance != nullptr, dataInstances, namedInstance != nullptr);
+        }
+
+        if (pick == WcwLogic::GbiPick::ByName) {
+            matchingInstance = namedInstance;
+            static int byNameLogs = 0;
+            if (byNameLogs++ < 4) fprintf(stderr, "[wcw][gbi] text and data hashes not in the database; the ucode names itself '%s': using '%s' (text=0x%X data=0x%X texthash(0x1000)=0x%016" PRIX64 "ULL)\n",
+                ucodeName.c_str(), matchingInstance->name, textAddress, dataAddress, XXH3_64bits(&RDRAM[textAddress], 0x1000));
+        }
         if (pick == WcwLogic::GbiPick::DataOnly) {
             matchingInstance = dataSegments[dataSegmentIndex].instances[0];
             static int dataOnlyLogs = 0;   // the lookup runs on every switch between a game's ucodes
@@ -580,6 +604,51 @@ namespace RT64 {
         gbi.flags = matchingInstance->flags;
 
         return &gbi;
+    }
+
+    // [wcw] aki-roadmap#306: the "RSP Gfx ucode ..." string in a ucode's data segment (0x800 bytes), or "".
+    std::string GBIManager::ucodeNameInData(const uint8_t *RDRAM, uint32_t dataAddress) {
+        const char pattern[] = "RSP Gfx ucode ";
+        const size_t patternLength = std::size(pattern) - 1;
+        char bytes[0x800];
+        for (size_t i = 0; i < std::size(bytes); i++) {
+            bytes[i] = char(RDRAM[(dataAddress + i) ^ 0x3]);
+        }
+
+        const char *begin = bytes;
+        const char *end = begin + std::size(bytes);
+        const char *found = std::search(begin, end, pattern, pattern + patternLength);
+        if (found == end) {
+            return std::string();
+        }
+
+        const char *cursor = found;
+        while ((cursor < end) && (uint8_t(*cursor) >= 0x20) && (uint8_t(*cursor) < 0x7F)) {
+            cursor++;
+        }
+
+        return std::string(found, cursor);
+    }
+
+    const GBIInstance *GBIManager::findInstanceByName(const std::string &name) {
+        if (name.empty()) {
+            return nullptr;
+        }
+
+        auto search = [&name](const auto &segments) -> const GBIInstance * {
+            for (const GBISegment &segment : segments) {
+                for (const GBIInstance *instance : segment.instances) {
+                    if ((instance->ucode != GBIUCode::Unknown) && (name == instance->name)) {
+                        return instance;
+                    }
+                }
+            }
+
+            return nullptr;
+        };
+
+        const GBIInstance *instance = search(textSegments);
+        return (instance != nullptr) ? instance : search(dataSegments);
     }
 
     void GBIManager::deduceGBIInformation(uint8_t *RDRAM, uint32_t textAddress, uint32_t dataAddress) {

@@ -31,6 +31,7 @@ namespace RT64::WcwLogic {
     enum class GbiPick {
         Matched,    // the text and data hashes share an instance: use it
         DataOnly,   // the data hash names exactly one instance: use it although the text missed or disagreed
+        ByName,     // no hash decides, but the ucode's own name string names a database instance (aki-roadmap#306)
         None        // no lookup result: the interpreter keeps the GBI it had (never a null GBI to run lists with)
     };
 
@@ -39,7 +40,19 @@ namespace RT64::WcwLogic {
     // aki-roadmap#218, #222), while the data segment, which holds the ucode's name and tables, stays stock. A data
     // match naming exactly one ucode is enough (aki-roadmap#282: the 0.3.0 import's Deluxe build had new text
     // hashes and crashed reading a null GBI's map, READ 0x6F0).
-    GbiPick gbiPick(bool textMatched, bool dataMatched, bool sharedInstance, size_t dataInstances);
+    // namedInstance: the name string in the ucode's data segment names a database instance (gbiInstanceNameFromUcodeName).
+    // Only used when no hash decides: GM Spectre's WrestleMania 2000 SK hacks (Prime Time Wrestling, SNME, Hulkamania,
+    // WCW Saturday Night Remastered) fill the zero padding of BOTH segments of the ucodes, so text and data miss.
+    GbiPick gbiPick(bool textMatched, bool dataMatched, bool sharedInstance, size_t dataInstances, bool namedInstance = false);
+
+    // The database instance name ("F3DEX2.xbus 2.08", "F3DLX2.xbus 2.08.Rej", "F3DEX2.NoN.fifo 2.07", "S2DEX2.fifo 2.05")
+    // for a ucode's own name string ("RSP Gfx ucode F3DLX.Rej   xbus 2.08  Yoshitaka Yasumoto 1999 Nintendo."), or "" when
+    // the name can't tell. Only 2.x ucodes (the F3DEX2 / S2DEX2 families, where name and version decide the command
+    // set; the 2.x ucodes print their family without the 2): 0.x/1.x F3DEX names don't tell their variants apart.
+    // Variants that share a stock name string resolve to the plain one: a modified "F3DEX2.fifo 2.08 (POSLIGHT)" whose
+    // hashes both miss would run as plain F3DEX2.fifo 2.08 (no point lighting). Names the database lacks
+    // (F3DLP2, F3DLX2.NoN) find no instance, so nothing is picked.
+    std::string gbiInstanceNameFromUcodeName(const std::string &ucodeName);
 
     // Ray-traced shadows
 
