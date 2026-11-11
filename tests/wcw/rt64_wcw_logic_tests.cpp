@@ -2522,7 +2522,8 @@ TEST_CASE("gbiPick: the ucode's name decides only when no hash does (aki-roadmap
     // WM2000 SK hacks (Prime Time Wrestling): text and data both miss, the name names F3DEX2.xbus 2.08.
     CHECK(gbiPick(false, false, false, 0, true) == GbiPick::ByName);
     CHECK(gbiPick(false, false, false, 0, false) == GbiPick::None);
-    // A data segment several ucodes share, and a known name: the name decides.
+    // A data segment several ucodes share, and a known name: the name decides (the renderer only accepts a named
+    // instance that is one of that segment's instances).
     CHECK(gbiPick(false, true, false, 2, true) == GbiPick::ByName);
     // A hash result always wins over the name.
     CHECK(gbiPick(true, true, true, 1, true) == GbiPick::Matched);
@@ -2536,6 +2537,7 @@ TEST_CASE("gbiInstanceNameFromUcodeName: 2.x ucode names map to the database's i
     CHECK(gbiInstanceNameFromUcodeName("RSP Gfx ucode F3DEX.NoN   fifo 2.07  Yoshitaka Yasumoto 1998 Nintendo.") == "F3DEX2.NoN.fifo 2.07");
     CHECK(gbiInstanceNameFromUcodeName("RSP Gfx ucode F3DEX       fifo 2.04H Yoshitaka Yasumoto 1998 Nintendo.") == "F3DEX2.fifo 2.04H");
     CHECK(gbiInstanceNameFromUcodeName("RSP Gfx ucode S2DEX  fifo 2.05  Yoshitaka Yasumoto 1998 Nintendo.") == "S2DEX2.fifo 2.05");
+    // F3DLP2 has no instance in the database, so this name finds nothing there; the mapping is still regular.
     CHECK(gbiInstanceNameFromUcodeName("RSP Gfx ucode F3DLP.Rej   fifo 2.06  Yoshitaka Yasumoto 1998 Nintendo.") == "F3DLP2.fifo 2.06.Rej");
     // 1.x and other names don't tell variants apart: no name pick.
     CHECK(gbiInstanceNameFromUcodeName("RSP SW Version: 2.0D, 04-01-96") == "");

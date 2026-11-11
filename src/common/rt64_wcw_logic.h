@@ -49,6 +49,9 @@ namespace RT64::WcwLogic {
     // for a ucode's own name string ("RSP Gfx ucode F3DLX.Rej   xbus 2.08  Yoshitaka Yasumoto 1999 Nintendo."), or "" when
     // the name can't tell. Only 2.x ucodes (the F3DEX2 / S2DEX2 families, where name and version decide the command
     // set; the 2.x ucodes print their family without the 2): 0.x/1.x F3DEX names don't tell their variants apart.
+    // Variants that share a stock name string resolve to the plain one: a modified "F3DEX2.fifo 2.08 (POSLIGHT)" whose
+    // hashes both miss would run as plain F3DEX2.fifo 2.08 (no point lighting). Names the database lacks
+    // (F3DLP2, F3DLX2.NoN) find no instance, so nothing is picked.
     std::string gbiInstanceNameFromUcodeName(const std::string &ucodeName);
 
     // Ray-traced shadows

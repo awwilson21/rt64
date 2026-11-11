@@ -503,6 +503,13 @@ namespace RT64 {
         if (pick == WcwLogic::GbiPick::None) {
             ucodeName = ucodeNameInData(RDRAM, dataAddress);
             namedInstance = findInstanceByName(WcwLogic::gbiInstanceNameFromUcodeName(ucodeName));
+            if ((namedInstance != nullptr) && (dataSegmentIndex >= 0)) {
+                // a data hash that narrowed the choice to several instances: the name only picks among them
+                const auto &candidates = dataSegments[dataSegmentIndex].instances;
+                if (std::find(candidates.begin(), candidates.end(), namedInstance) == candidates.end()) {
+                    namedInstance = nullptr;
+                }
+            }
             pick = WcwLogic::gbiPick(textSegmentIndex >= 0, dataSegmentIndex >= 0, matchingInstance != nullptr, dataInstances, namedInstance != nullptr);
         }
 
