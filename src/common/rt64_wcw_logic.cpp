@@ -27,7 +27,7 @@ namespace RT64::WcwLogic {
         return ((lrs >> 2) < (uls >> 2)) || ((lrt >> 2) < (ult >> 2));
     }
 
-    GbiPick gbiPick(bool textMatched, bool dataMatched, bool sharedInstance, size_t dataInstances) {
+    GbiPick gbiPick(bool textMatched, bool dataMatched, bool sharedInstance, size_t dataInstances, bool namedInstance) {
         if (textMatched && dataMatched && sharedInstance) {
             return GbiPick::Matched;
         }
@@ -36,7 +36,77 @@ namespace RT64::WcwLogic {
             return GbiPick::DataOnly;
         }
 
+        if (namedInstance) {
+            return GbiPick::ByName;
+        }
+
         return GbiPick::None;
+    }
+
+    std::string gbiInstanceNameFromUcodeName(const std::string &ucodeName) {
+        std::vector<std::string> tokens;
+        size_t i = 0;
+        while (i < ucodeName.size()) {
+            while ((i < ucodeName.size()) && (ucodeName[i] == ' ')) {
+                i++;
+            }
+
+            const size_t start = i;
+            while ((i < ucodeName.size()) && (ucodeName[i] != ' ')) {
+                i++;
+            }
+
+            if (i > start) {
+                tokens.emplace_back(ucodeName.substr(start, i - start));
+            }
+        }
+
+        if ((tokens.size() < 6) || (tokens[0] != "RSP") || (tokens[1] != "Gfx") || (tokens[2] != "ucode")) {
+            return std::string();
+        }
+
+        const std::string &family = tokens[3];
+        const std::string &bus = tokens[4];
+        const std::string &version = tokens[5];
+        if ((bus != "fifo") && (bus != "xbus")) {
+            return std::string();
+        }
+
+        // 2.0x, with an optional capital letter ("2.04H").
+        if ((version.size() < 4) || (version.size() > 5) || (version.compare(0, 3, "2.0") != 0) || (version[3] < '0') || (version[3] > '9')) {
+            return std::string();
+        }
+
+        if ((version.size() == 5) && ((version[4] < 'A') || (version[4] > 'Z'))) {
+            return std::string();
+        }
+
+        const size_t dot = family.find('.');
+        const std::string base = family.substr(0, dot);
+        bool rej = false;
+        bool non = false;
+        if (dot != std::string::npos) {
+            const std::string suffix = family.substr(dot + 1);
+            if (suffix == "Rej") {
+                rej = true;
+            }
+            else if (suffix == "NoN") {
+                non = true;
+            }
+            else {
+                return std::string();
+            }
+        }
+
+        if ((base != "F3DEX") && (base != "F3DLX") && (base != "F3DLP") && (base != "S2DEX")) {
+            return std::string();
+        }
+
+        if ((base == "S2DEX") && (rej || non)) {
+            return std::string();
+        }
+
+        return base + "2" + (non ? ".NoN" : "") + "." + bus + " " + version + (rej ? ".Rej" : "");
     }
 
     bool shadowCasterFresh(uint64_t frameCounter, uint64_t builtFrame) {

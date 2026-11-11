@@ -72,6 +72,8 @@ namespace RT64 {
         GBI *getGBIForRDP();
         GBI *getGBIForUCode(uint8_t *RDRAM, uint32_t textAddress, uint32_t dataAddress);
         void deduceGBIInformation(uint8_t *RDRAM, uint32_t textAddress, uint32_t dataAddress);
+        static std::string ucodeNameInData(const uint8_t *RDRAM, uint32_t dataAddress);
+        static const GBIInstance *findInstanceByName(const std::string &name);
         GBIFunction getExtendedFunction() const;
     };
 };
