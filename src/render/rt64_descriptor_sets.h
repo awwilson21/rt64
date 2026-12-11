@@ -560,17 +560,21 @@ namespace RT64 {
     };
 
     struct RSPSmoothNormalDescriptorSet : RenderDescriptorSetBase {
-        uint32_t srcWorldPos;
-        uint32_t srcCol;
+        uint32_t srcPos;
+        uint32_t srcNorm;
         uint32_t srcFaceIndices;
-        uint32_t dstWorldNorm;
+        uint32_t dstNormAlt;
 
         RSPSmoothNormalDescriptorSet(RenderDevice *device = nullptr) {
             builder.begin();
-            srcWorldPos = builder.addStructuredBuffer(1);
-            srcCol = builder.addStructuredBuffer(2);
+            srcPos = builder.addFormattedBuffer(1);
+            srcNorm = builder.addFormattedBuffer(2);
+            // faceIndicesBuffer is uploaded with no format views, so it must bind
+            // structured (like RSPVertexTestZDescriptorSet): a formatted bind would
+            // pass a null view and plume would write a buffer descriptor into a
+            // texture-typed slot (crash in MetalDescriptorSet::setDescriptor).
             srcFaceIndices = builder.addStructuredBuffer(3);
-            dstWorldNorm = builder.addReadWriteStructuredBuffer(4);
+            dstNormAlt = builder.addReadWriteFormattedBuffer(4);
             builder.end();
 
             if (device != nullptr) {

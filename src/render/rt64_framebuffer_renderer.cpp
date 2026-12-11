@@ -682,14 +682,36 @@ namespace RT64 {
     void FramebufferRenderer::updateRSPSmoothNormalSet(RenderWorker *worker, const DrawBuffers *drawBuffers, const OutputBuffers *outputBuffers) {
         assert(worker != nullptr);
 
+        // [wcw] No source/alt buffers on this path (see submitRSPSmoothNormalCompute): leave
+        // smoothDescSet null so the submit skips instead of binding null buffers. The
+        // formatted views must exist too: faceIndicesBuffer has none (hence its
+        // structured binding below), and a null formatted view would make plume write
+        // a buffer descriptor into a texture-typed slot and crash on Metal.
+        if ((drawBuffers->positionBuffer.get() == nullptr) || (outputBuffers->smoothNormAltBuffer.buffer == nullptr) ||
+            (drawBuffers->normalColorBuffer.get() == nullptr) || (drawBuffers->faceIndicesBuffer.get() == nullptr) ||
+            (drawBuffers->positionBuffer.getView(0) == nullptr) || (drawBuffers->normalColorBuffer.getView(1) == nullptr)) {
+            return;
+        }
+
         if (smoothDescSet == nullptr) {
             smoothDescSet = std::make_unique<RSPSmoothNormalDescriptorSet>(worker->device);
         }
 
-        smoothDescSet->setBuffer(smoothDescSet->srcWorldPos, outputBuffers->worldPosBuffer.buffer.get(), outputBuffers->worldPosBuffer.allocatedSize, RenderBufferStructuredView(sizeof(float) * 4));
-        smoothDescSet->setBuffer(smoothDescSet->srcCol, drawBuffers->normalColorBuffer.get(), drawBuffers->normalColorBuffer.allocatedSize, RenderBufferStructuredView(sizeof(uint8_t) * 4));
+        smoothDescSet->setBuffer(smoothDescSet->srcPos, drawBuffers->positionBuffer.get(), drawBuffers->positionBuffer.getView(0));
+        smoothDescSet->setBuffer(smoothDescSet->srcNorm, drawBuffers->normalColorBuffer.get(), drawBuffers->normalColorBuffer.getView(1));
         smoothDescSet->setBuffer(smoothDescSet->srcFaceIndices, drawBuffers->faceIndicesBuffer.get(), drawBuffers->faceIndicesBuffer.allocatedSize, RenderBufferStructuredView(sizeof(uint32_t)));
-        smoothDescSet->setBuffer(smoothDescSet->dstWorldNorm, outputBuffers->worldNormBuffer.buffer.get(), outputBuffers->worldNormBuffer.allocatedSize, RenderBufferStructuredView(sizeof(float) * 4));
+        {
+            // The alt buffer is byte-packed (one s8 per component, 4 bytes/vertex),
+            // exactly like the normals subarray of normalColorBuffer, so the
+            // processors can consume it through the same R8_SINT view they use for
+            // the original srcNorm (see bindSourceNormBuffer).
+            const RenderBuffer *altBuffer = outputBuffers->smoothNormAltBuffer.buffer.get();
+            if (smoothNormAltViewBuffer != altBuffer) {
+                smoothNormAltView = const_cast<RenderBuffer *>(altBuffer)->createBufferFormattedView(RenderFormat::R8_SINT);
+                smoothNormAltViewBuffer = altBuffer;
+            }
+            smoothDescSet->setBuffer(smoothDescSet->dstNormAlt, altBuffer, smoothNormAltView.get());
+        }
     }
 
     void FramebufferRenderer::updateRSPVertexTestZSet(RenderWorker *worker, const DrawBuffers *drawBuffers, const OutputBuffers *outputBuffers) {
@@ -714,6 +736,10 @@ namespace RT64 {
             rtResources->updateShaderSets(worker, shaderLibrary);
         }
 #   endif
+        // [wcw] Raster-path smooth normals bind the same buffers when any draw this frame wants them.
+        if (!rspSmoothNormalVector.empty()) {
+            updateRSPSmoothNormalSet(worker, drawBuffers, outputBuffers);
+        }
     }
 
     bool FramebufferRenderer::submitDepthAccess(RenderWorker *worker, RenderFramebufferStorage *fbStorage, bool readOnly, bool &depthState) {
@@ -1436,11 +1462,13 @@ namespace RT64 {
 #endif
 
     void FramebufferRenderer::submitRSPSmoothNormalCompute(RenderWorker *worker, const OutputBuffers *outputBuffers) {
-        if (rspSmoothNormalVector.empty()) {
+        // [wcw] On paths without the alt buffer allocated there is nothing to smooth into;
+        // submitting would barrier/dispatch on a null buffer (crash in plume barriers).
+        if (rspSmoothNormalVector.empty() || (smoothDescSet == nullptr) || (outputBuffers->smoothNormAltBuffer.buffer == nullptr)) {
             return;
         }
-        
-        worker->commandList->barriers(RenderBarrierStage::COMPUTE, RenderBufferBarrier(outputBuffers->worldNormBuffer.buffer.get(), RenderBufferAccess::WRITE));
+
+        worker->commandList->barriers(RenderBarrierStage::COMPUTE, RenderBufferBarrier(outputBuffers->smoothNormAltBuffer.buffer.get(), RenderBufferAccess::WRITE));
 
         const int ThreadGroupSize = 64;
         const auto &rspSmoothNormal = shaderLibrary->rspSmoothNormal;
@@ -1453,6 +1481,8 @@ namespace RT64 {
             worker->commandList->setComputeDescriptorSet(smoothDescSet->get(), 0);
             worker->commandList->dispatch(dispatchCount, 1, 1);
         }
+
+        worker->commandList->barriers(RenderBarrierStage::COMPUTE, RenderBufferBarrier(outputBuffers->smoothNormAltBuffer.buffer.get(), RenderBufferAccess::READ));
     }
 
     void FramebufferRenderer::recordSetup(RenderWorker *worker, std::vector<BufferUploader *> bufferUploaders, RSPProcessor *rspProcessor,
@@ -1483,12 +1513,36 @@ namespace RT64 {
             uploader->commandListAfterBarriers(worker);
         }
 
+        // [wcw] Smooth the SOURCE normals into the alt buffer first, then point both
+        // processors at it for this recording so their lighting/worldNorm use smoothed
+        // normals. No-op when no draw this frame requested smoothing.
+        const bool wcwSmoothActive = !rspSmoothNormalVector.empty() && (smoothDescSet != nullptr) && (outputBuffers->smoothNormAltBuffer.buffer != nullptr);
+        if (wcwSmoothActive) {
+            const RenderBuffer *wcwAltNorm = outputBuffers->smoothNormAltBuffer.buffer.get();
+            if (rspProcessor != nullptr) {
+                rspProcessor->bindSourceNormBuffer(wcwAltNorm);
+            }
+            if (vertexProcessor != nullptr) {
+                vertexProcessor->bindSourceNormBuffer(wcwAltNorm);
+            }
+            submitRSPSmoothNormalCompute(worker, outputBuffers);
+        }
+
         if (rspProcessor != nullptr) {
             rspProcessor->recordCommandList(worker, shaderLibrary, outputBuffers);
         }
 
         if (vertexProcessor != nullptr) {
             vertexProcessor->recordCommandList(worker, shaderLibrary, outputBuffers);
+        }
+
+        if (wcwSmoothActive) {
+            if (rspProcessor != nullptr) {
+                rspProcessor->bindSourceNormBuffer(nullptr);
+            }
+            if (vertexProcessor != nullptr) {
+                vertexProcessor->bindSourceNormBuffer(nullptr);
+            }
         }
 
         if (wcwRaytracer != nullptr) {
@@ -1499,10 +1553,6 @@ namespace RT64 {
         if (rtEnabled) {
             assert(rtResources != nullptr);
             if (!rtResources->bottomLevelASVector.empty()) {
-                if (!rspSmoothNormalVector.empty()) {
-                    submitRSPSmoothNormalCompute(worker, outputBuffers);
-                }
-
                 rtResources->submitBottomLevelASCreation(worker);
                 rtResources->submitTopLevelASCreation(worker);
             }
@@ -1961,6 +2011,21 @@ namespace RT64 {
 #               endif
                     {
                         triangles.shaderDesc = call.shaderDesc;
+
+                        // [wcw] Smooth normals for small lit draws (characters): RSPSmoothNormalCS
+                        // rewrites their worldNorm entries before this draw reads them, rounding
+                        // the faceted shading. Gated by smoothShade + triangle budget (the compute
+                        // is O(n^2) per draw); WCW_SMOOTH_NORMALS=0 off, 2 = all sizes.
+                        {
+                            static const int wcwSmoothMode = []() { const char *e = getenv("WCW_SMOOTH_NORMALS"); return (e != nullptr) ? atoi(e) : 1; }();
+                            const uint32_t wcwSmoothBudget = (wcwSmoothMode >= 2) ? 0xFFFFFFFFu : 4096u;
+                            if ((wcwSmoothMode != 0) && call.shaderDesc.flags.smoothShade && (call.callDesc.triangleCount <= wcwSmoothBudget)) {
+                                RSPSmoothNormalGenerationCB rspSmoothNormal;
+                                rspSmoothNormal.indexStart = call.meshDesc.faceIndicesStart;
+                                rspSmoothNormal.indexCount = call.callDesc.triangleCount * 3;
+                                rspSmoothNormalVector.push_back(rspSmoothNormal);
+                            }
+                        }
 
                         // [wcw] NOTE (2026-06-12): forcing ubershader-only here was tested — same
                         // all-black result, so uber and specialized raster shaders fail identically.

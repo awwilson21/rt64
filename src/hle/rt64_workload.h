@@ -190,6 +190,8 @@ namespace RT64 {
         ComputedBuffer shadedColBuffer;
         ComputedBuffer worldPosBuffer;
         ComputedBuffer worldNormBuffer;
+        // [wcw] Smoothed source normals (alt srcNorm for the processors; see RSPSmoothNormalCS).
+        ComputedBuffer smoothNormAltBuffer;
         ComputedBuffer worldVelBuffer;
         ComputedBuffer testZIndexBuffer;
     };

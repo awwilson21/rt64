@@ -162,6 +162,7 @@ namespace RT64 {
         outputBuffers.screenPosBuffer.computedSize = 0;
         outputBuffers.genTexCoordBuffer.computedSize = 0;
         outputBuffers.shadedColBuffer.computedSize = 0;
+        outputBuffers.smoothNormAltBuffer.computedSize = 0;
     }
 
     void Workload::resetWorldOutputBuffers() {
@@ -254,6 +255,10 @@ namespace RT64 {
         updateOutputBuffer(worker, outputBuffers.shadedColBuffer, vertexCount * sizeof(float) * 4, RenderBufferFlag::VERTEX);
         updateOutputBuffer(worker, outputBuffers.worldPosBuffer, vertexCount * sizeof(float) * 4, rtInputFlag);
         updateOutputBuffer(worker, outputBuffers.worldNormBuffer, vertexCount * sizeof(float) * 4);
+        // Byte-packed smoothed normals: one s8 per component (4 bytes/vertex), the
+        // same layout the processors read from normalColorBuffer's normals subarray,
+        // so they can bind this buffer through their usual R8_SINT srcNorm view.
+        updateOutputBuffer(worker, outputBuffers.smoothNormAltBuffer, vertexCount * sizeof(uint8_t) * 4, RenderBufferFlag::STORAGE | RenderBufferFlag::VERTEX | RenderBufferFlag::FORMATTED);
         updateOutputBuffer(worker, outputBuffers.worldVelBuffer, vertexCount * sizeof(float) * 4);
         updateOutputBuffer(worker, outputBuffers.testZIndexBuffer, extended.testZIndexCount * sizeof(uint32_t), RenderBufferFlag::INDEX | RenderBufferFlag::STORAGE);
     }

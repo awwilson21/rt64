@@ -103,6 +103,11 @@ namespace RT64 {
         uint32_t descriptorTextureGlobalVersion = 0;
         bool descriptorTextureReplacementMapEnabled = false;
         std::unique_ptr<RSPSmoothNormalDescriptorSet> smoothDescSet;
+        // Cached formatted view over smoothNormAltBuffer bound in smoothDescSet; kept
+        // alive for as long as the descriptor references it (backends that copy the
+        // view handle at bind time destroy it with the wrapper object).
+        std::unique_ptr<RenderBufferFormattedView> smoothNormAltView;
+        const RenderBuffer *smoothNormAltViewBuffer = nullptr;
         std::unique_ptr<RSPVertexTestZDescriptorSet> vertexTestZSet;
         interop::FrameParams frameParams;
         const ShaderLibrary *shaderLibrary = nullptr;

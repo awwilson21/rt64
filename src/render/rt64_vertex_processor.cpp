@@ -16,6 +16,7 @@ namespace RT64 {
     VertexProcessor::~VertexProcessor() { }
 
     void VertexProcessor::process(const ProcessParams &p) {
+        lastDrawBuffers = p.drawBuffers;
         const DrawData &drawData = *p.drawData;
         const uint32_t drawVertexCount = drawData.vertexCount();
         worldCB.vertexStart = uint32_t(p.outputBuffers->worldPosBuffer.computedSize / (sizeof(float) * 4));
@@ -36,6 +37,21 @@ namespace RT64 {
         descriptorSet->setBuffer(descriptorSet->dstPos, p.outputBuffers->worldPosBuffer.buffer.get(), RenderBufferStructuredView(sizeof(float) * 4));
         descriptorSet->setBuffer(descriptorSet->dstNorm, p.outputBuffers->worldNormBuffer.buffer.get(), RenderBufferStructuredView(sizeof(float) * 4));
         descriptorSet->setBuffer(descriptorSet->dstVel, p.outputBuffers->worldVelBuffer.buffer.get(), RenderBufferStructuredView(sizeof(float) * 4));
+    }
+
+    void VertexProcessor::bindSourceNormBuffer(const RenderBuffer *buffer) {
+        if (buffer != nullptr) {
+            // Byte-packed s8 alt normals: same R8_SINT view as the default srcNorm
+            // path. Cached in altNormView so the view outlives the descriptor bind
+            // (see RSPProcessor::bindSourceNormBuffer).
+            if (altNormBuffer != buffer) {
+                altNormView = const_cast<RenderBuffer *>(buffer)->createBufferFormattedView(RenderFormat::R8_SINT);
+                altNormBuffer = buffer;
+            }
+            descriptorSet->setBuffer(descriptorSet->srcNorm, buffer, altNormView.get());
+        } else if (lastDrawBuffers != nullptr) {
+            descriptorSet->setBuffer(descriptorSet->srcNorm, lastDrawBuffers->normalColorBuffer.get(), lastDrawBuffers->normalColorBuffer.getView(1));
+        }
     }
 
     void VertexProcessor::recordCommandList(RenderWorker *worker, const ShaderLibrary *shaderLibrary, const OutputBuffers *outputBuffers) {

@@ -28,10 +28,17 @@ namespace RT64 {
 
         WorldCB worldCB;
         std::unique_ptr<RSPWorldDescriptorSet> descriptorSet;
+        const DrawBuffers *lastDrawBuffers = nullptr;
+        // Cached R8_SINT view over the alternate srcNorm buffer (see bindSourceNormBuffer).
+        std::unique_ptr<RenderBufferFormattedView> altNormView;
+        const RenderBuffer *altNormBuffer = nullptr;
 
         VertexProcessor(RenderDevice *device);
         ~VertexProcessor();
         void process(const ProcessParams &p);
+        // [wcw] Point srcNorm at an alternate (smoothed) buffer for this recording, or
+        // restore the default draw-buffer normals when passed nullptr.
+        void bindSourceNormBuffer(const RenderBuffer *buffer);
         void recordCommandList(RenderWorker *worker, const ShaderLibrary *shaderLibrary, const OutputBuffers *outputBuffers);
     };
 };

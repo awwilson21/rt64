@@ -17,6 +17,7 @@ namespace RT64 {
     RSPProcessor::~RSPProcessor() { }
     
     void RSPProcessor::process(const ProcessParams &p) {
+        lastDrawBuffers = p.drawBuffers;
         const DrawData &drawData = *p.drawData;
         const uint32_t drawVertexCount = drawData.vertexCount();
         processCB.vertexStart = uint32_t(p.outputBuffers->screenPosBuffer.computedSize / (sizeof(float) * 4));
@@ -55,6 +56,24 @@ namespace RT64 {
         BufferPair &modifyPair = useAdjusted ? p.drawBuffers->modifyPosUintsAdjustedBuffer : p.drawBuffers->modifyPosUintsBuffer;
         modifySet->setBuffer(modifySet->srcModifyPos, modifyPair.get(), modifyPair.getView(0));
         modifySet->setBuffer(modifySet->screenPos, p.outputBuffers->screenPosBuffer.buffer.get(), RenderBufferStructuredView(sizeof(float) * 4));
+    }
+
+    void RSPProcessor::bindSourceNormBuffer(const RenderBuffer *buffer) {
+        if (buffer != nullptr) {
+            // srcNorm is a formatted (typed) binding: bind with a formatted view like the
+            // default getView(1) path, not a structured view (mismatched binding types crash
+            // in plume's descriptor writing). The alt buffer is byte-packed s8 normals,
+            // so the same R8_SINT view applies. Keep the view alive in altNormView for
+            // as long as it is bound: backends that copy the view handle at bind time
+            // (Vulkan) would otherwise reference a destroyed VkBufferView.
+            if (altNormBuffer != buffer) {
+                altNormView = const_cast<RenderBuffer *>(buffer)->createBufferFormattedView(RenderFormat::R8_SINT);
+                altNormBuffer = buffer;
+            }
+            processSet->setBuffer(processSet->srcNorm, buffer, altNormView.get());
+        } else if (lastDrawBuffers != nullptr) {
+            processSet->setBuffer(processSet->srcNorm, lastDrawBuffers->normalColorBuffer.get(), lastDrawBuffers->normalColorBuffer.getView(1));
+        }
     }
 
     void RSPProcessor::recordCommandList(RenderWorker *worker, const ShaderLibrary *shaderLibrary, const OutputBuffers *outputBuffers) {
