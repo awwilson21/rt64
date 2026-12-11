@@ -349,7 +349,7 @@ namespace RT64 {
                 swapChainDesc.colorSpace = RenderSwapChainColorSpace::SCRGB_LINEAR;
             }
             else {
-                fprintf(stderr, "[wcw hdr] HDR output is enabled but Windows HDR is off for this display (reported peak %.0f nits); using SDR.\n", display.maxLuminance);
+                fprintf(stderr, "[wcw hdr] HDR output is enabled but HDR is not active for this display (reported peak %.0f nits); using SDR.\n", display.maxLuminance);
             }
         }
 
@@ -364,7 +364,7 @@ namespace RT64 {
 
         HdrOutput::setActive(swapChainDesc.colorSpace == RenderSwapChainColorSpace::SCRGB_LINEAR, display);
         if (HdrOutput::active()) {
-            fprintf(stderr, "[wcw hdr] HDR output active (scRGB), paper white %.0f nits (Windows SDR white %.0f), display peak %.0f nits (full frame %.0f).\n",
+            fprintf(stderr, "[wcw hdr] HDR output active (scRGB), paper white %.0f nits (SDR white %.0f), display peak %.0f nits (full frame %.0f).\n",
                 HdrOutput::paperWhiteNits(), display.sdrWhiteNits, display.maxLuminance, display.maxFullFrameLuminance);
         }
 

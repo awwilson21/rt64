@@ -1568,19 +1568,13 @@ namespace RT64 {
                     // [wcw] DIAGNOSTIC: WCW_NO_INTERP=1 disables interpolated-frame generation, to
                     // test whether the black flicker frames are produced by the interpolation path.
                     static const bool wcwNoInterp = getenv("WCW_NO_INTERP") != nullptr;
-                    // [wcw] MSAA + interpolation flickers (generated frames alternate with the
-                    // real MSAA frame): verified steady with WCW_NO_INTERP=1 + MSAA on, flashing
-                    // with both on. Until the generation/present interaction is root-caused,
-                    // don't generate interpolated frames while MSAA is active.
-                    const bool wcwMsaaActive = ext.sharedResources->renderTargetManager.multisampling.sampleCount > 1;
-                    generateInterpolatedFrames = !workload.paused && displayRateAboveOriginal && !interpolationTargetKey.isEmpty() && !wcwNoInterp && !wcwMsaaActive && !multiLayerComposite;
-                    if (wcwMsaaActive && displayRateAboveOriginal && !interpolationTargetKey.isEmpty()) {
-                        static bool wcwMsaaInterpLogged = false;
-                        if (!wcwMsaaInterpLogged) {
-                            wcwMsaaInterpLogged = true;
-                            fprintf(stderr, "[wcw] frame interpolation suppressed while MSAA is active (flicker); MSAA off re-enables it\n");
-                        }
-                    }
+                    // [wcw fix] MSAA + interpolation used to be suppressed here because the
+                    // generated frames tore (partly-drawn targets presented early). Root cause
+                    // was the publish logic below: with MSAA the run-layer publish gate was
+                    // skipped, so a multi-layer frame was published after layer 1. With that
+                    // fixed (publish at the run's last layer on both paths), interpolated
+                    // generation runs with MSAA on as well. WCW_NO_INTERP=1 still disables it.
+                    generateInterpolatedFrames = !workload.paused && displayRateAboveOriginal && !interpolationTargetKey.isEmpty() && !wcwNoInterp && !multiLayerComposite;
 
                     // [wcw fix] Frame matching is running: enable the 60Hz behaviour elsewhere in the renderer.
                     RT64::wcwInterpActive.store(true, std::memory_order_relaxed);
@@ -1867,14 +1861,16 @@ namespace RT64 {
                         // a later layer (WcwLogic::publishRunAtLayer). If any layer of the run skipped its
                         // generated frame, drop the frame instead.
                         uint32_t wcwExpectedRunLen = (wcwLastCompositeRunLength > 0) ? wcwLastCompositeRunLength : 1;
-                        bool wcwFlushNow = true;
-                        if (!usingMSAA) {
-                            for (uint32_t h : wcwRunLengthHistory) {
-                                wcwExpectedRunLen = std::max(wcwExpectedRunLen, h);
-                            }
-
-                            wcwFlushNow = WcwLogic::publishRunAtLayer(wcwCompositeRunLength, wcwExpectedRunLen, wcwNext);
+                        for (uint32_t h : wcwRunLengthHistory) {
+                            wcwExpectedRunLen = std::max(wcwExpectedRunLen, h);
                         }
+
+                        // [wcw fix] MSAA used to skip publishRunAtLayer (wcwFlushNow stayed true),
+                        // so the generated target was published after layer 1 of a multi-layer
+                        // frame and the present thread could read it before the later layers
+                        // drew — the torn/garbage frames seen with MSAA + interpolation.
+                        // Publish at the run's last layer on both paths.
+                        bool wcwFlushNow = WcwLogic::publishRunAtLayer(wcwCompositeRunLength, wcwExpectedRunLen, wcwNext);
 
                         // A run where any layer skipped a generated frame publishes none of them: with more than one
                         // generated frame per game frame, layers could otherwise disagree on which frames they drew.

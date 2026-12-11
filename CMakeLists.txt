@@ -450,9 +450,13 @@ endif()
 
 if (APPLE)
     # rt64_crt_filter.cpp uses librashader's Metal API (id<MTL...>) on Apple, which
-    # the vendored loader header only declares in ObjC++ translation units. This must
-    # be set before the target is created or the file keeps its .cpp language.
-    set_source_files_properties("${PROJECT_SOURCE_DIR}/src/render/rt64_crt_filter.cpp" PROPERTIES LANGUAGE OBJCXX)
+    # the vendored loader header only declares in ObjC++ translation units.
+    # rt64_hdr_output.cpp queries NSScreen for macOS HDR support. These must be set
+    # before the target is created or the files keep their .cpp language.
+    set_source_files_properties(
+        "${PROJECT_SOURCE_DIR}/src/render/rt64_crt_filter.cpp"
+        "${PROJECT_SOURCE_DIR}/src/render/rt64_hdr_output.cpp"
+        PROPERTIES LANGUAGE OBJCXX)
 endif()
 
 if (${RT64_STATIC})

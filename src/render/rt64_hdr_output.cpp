@@ -17,6 +17,10 @@
 #   include <dxgi1_6.h>
 #endif
 
+#if defined(__APPLE__) && defined(__OBJC__)
+#   import <AppKit/AppKit.h>
+#endif
+
 namespace RT64 {
     static std::mutex hdrSettingsMutex;
     static HdrOutput::Settings hdrSettings;
@@ -147,6 +151,27 @@ namespace RT64 {
 
         factory->Release();
         info.sdrWhiteNits = querySdrWhiteNits(monitor);
+#   elif defined(__APPLE__) && defined(__OBJC__)
+        // macOS: the screen's maximumPotentialExtendedDynamicRangeColorComponentValue is in
+        // EDR units where 1.0 = 80 nits (reference SDR white); values above 1 mean the panel
+        // can exceed SDR white (XDR-class displays report much more). There is no user SDR
+        // brightness setting to query, so SDR white is the 80-nit reference. HDR output also
+        // needs the layer EDR flag, which plume's Metal swap chain sets for scRGB.
+        NSScreen *screen = nullptr;
+        NSWindow *nsWindow = reinterpret_cast<NSWindow *>(window.window);
+        if (nsWindow != nullptr) {
+            screen = [nsWindow screen];
+        }
+        if (screen == nullptr) {
+            screen = [NSScreen mainScreen];
+        }
+        if (screen != nullptr) {
+            const double edr = [screen maximumPotentialExtendedDynamicRangeColorComponentValue];
+            info.maxLuminance = float(edr * 80.0);
+            info.maxFullFrameLuminance = info.maxLuminance;
+            info.sdrWhiteNits = 80.0f;
+            info.hdrEnabled = edr > 1.0;
+        }
 #   endif
         if (envForced()) {
             info.hdrEnabled = true;

@@ -8,8 +8,9 @@
 #include "common/rt64_wcw_logic.h"
 
 namespace RT64 {
-    // [wcw hdr] Optional HDR presentation. When enabled (and Windows HDR is on for the window's
-    // display), the swap chain is created as scRGB: R16G16B16A16_FLOAT, linear, 1.0 = 80 nits.
+    // [wcw hdr] Optional HDR presentation. When enabled (and HDR is active for the window's
+    // display: Windows HDR on Windows, EDR-capable panel on macOS), the swap chain is created
+    // as scRGB: R16G16B16A16_FLOAT, linear, 1.0 = 80 nits.
     // Everything drawn to it converts its SDR (sRGB) output to linear light at the paper white
     // brightness (sdrScale), which the user's HDR Picture choice sets from the display's figures and
     // the CRT filter's state (WcwLogic::hdrPaperWhite). Turning HDR on or off takes effect on the next
@@ -42,8 +43,8 @@ namespace RT64 {
         static void setUserSettings(const Settings &settings);
         static Settings userSettings();
 
-        // Whether Windows HDR is on for the display showing the window, its peak brightness and
-        // SDR white level (Windows only).
+        // Whether HDR is active for the display showing the window, its peak brightness and
+        // SDR white level.
         static DisplayInfo queryDisplay(RenderWindow window);
 
         // Called once the swap chain exists, with the display it was created for.
