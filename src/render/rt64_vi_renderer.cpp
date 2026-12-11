@@ -62,6 +62,10 @@ namespace RT64 {
             shader = hdr ? &p.shaderLibrary->videoInterfacePixelHdr : &p.shaderLibrary->videoInterfacePixel;
             sampler = p.shaderLibrary->samplerLibrary.linear.borderBorder.get();
             break;
+        case UserConfiguration::Filtering::Bicubic:
+            shader = hdr ? &p.shaderLibrary->videoInterfaceBicubicHdr : &p.shaderLibrary->videoInterfaceBicubic;
+            sampler = p.shaderLibrary->samplerLibrary.linear.borderBorder.get();
+            break;
         case UserConfiguration::Filtering::Linear:
         default:
             shader = hdr ? &p.shaderLibrary->videoInterfaceLinearHdr : &p.shaderLibrary->videoInterfaceLinear;
@@ -92,6 +96,7 @@ namespace RT64 {
         pushConstants.textureResolution = { float(p.textureWidth), float(p.textureHeight) };
         pushConstants.gamma = p.vi->gamma();
         pushConstants.hdrScale = hdr ? HdrOutput::sdrScale() : 0.0f;
+        pushConstants.sharpen = p.sharpen;
         // [wcw] DIAGNOSTIC: the shader samples with a BORDER sampler (out of range = black).
         // Log the size math to catch a VI-vs-texture mismatch producing an all-border quad.
         { static int vr = 0; static const bool wcwTrace = getenv("WCW_TRACE") != nullptr; if (wcwTrace && (vr++ % 120) == 0) {

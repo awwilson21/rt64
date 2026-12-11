@@ -1568,7 +1568,19 @@ namespace RT64 {
                     // [wcw] DIAGNOSTIC: WCW_NO_INTERP=1 disables interpolated-frame generation, to
                     // test whether the black flicker frames are produced by the interpolation path.
                     static const bool wcwNoInterp = getenv("WCW_NO_INTERP") != nullptr;
-                    generateInterpolatedFrames = !workload.paused && displayRateAboveOriginal && !interpolationTargetKey.isEmpty() && !wcwNoInterp && !multiLayerComposite;
+                    // [wcw] MSAA + interpolation flickers (generated frames alternate with the
+                    // real MSAA frame): verified steady with WCW_NO_INTERP=1 + MSAA on, flashing
+                    // with both on. Until the generation/present interaction is root-caused,
+                    // don't generate interpolated frames while MSAA is active.
+                    const bool wcwMsaaActive = ext.sharedResources->renderTargetManager.multisampling.sampleCount > 1;
+                    generateInterpolatedFrames = !workload.paused && displayRateAboveOriginal && !interpolationTargetKey.isEmpty() && !wcwNoInterp && !wcwMsaaActive && !multiLayerComposite;
+                    if (wcwMsaaActive && displayRateAboveOriginal && !interpolationTargetKey.isEmpty()) {
+                        static bool wcwMsaaInterpLogged = false;
+                        if (!wcwMsaaInterpLogged) {
+                            wcwMsaaInterpLogged = true;
+                            fprintf(stderr, "[wcw] frame interpolation suppressed while MSAA is active (flicker); MSAA off re-enables it\n");
+                        }
+                    }
 
                     // [wcw fix] Frame matching is running: enable the 60Hz behaviour elsewhere in the renderer.
                     RT64::wcwInterpActive.store(true, std::memory_order_relaxed);

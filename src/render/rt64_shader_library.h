@@ -61,6 +61,8 @@ namespace RT64 {
         ShaderRecord videoInterfaceNearestHdr;
         ShaderRecord videoInterfaceLinearHdr;
         ShaderRecord videoInterfacePixelHdr;
+        ShaderRecord videoInterfaceBicubic;
+        ShaderRecord videoInterfaceBicubicHdr;
         ShaderRecord videoInterfaceHdrCompose;
 
         ShaderLibrary(bool usesHDR, bool usesHardwareResolve);

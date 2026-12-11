@@ -48,6 +48,7 @@
 #include "shaders/VideoInterfacePSPixel.hlsl.spirv.h"
 #include "shaders/VideoInterfacePSBox.hlsl.spirv.h"
 #include "shaders/VideoInterfacePSHdrCompose.hlsl.spirv.h"
+#include "shaders/VideoInterfacePSBicubic.hlsl.spirv.h"
 #include "shaders/FullScreenVS.hlsl.spirv.h"
 #include "shaders/Im3DVS.hlsl.spirv.h"
 #include "shaders/ComposePS.hlsl.spirv.h"
@@ -96,6 +97,7 @@
 #   include "shaders/VideoInterfacePSPixel.hlsl.dxil.h"
 #   include "shaders/VideoInterfacePSBox.hlsl.dxil.h"
 #   include "shaders/VideoInterfacePSHdrCompose.hlsl.dxil.h"
+#   include "shaders/VideoInterfacePSBicubic.hlsl.dxil.h"
 #   include "shaders/FullScreenVS.hlsl.dxil.h"
 #   include "shaders/Im3DVS.hlsl.dxil.h"
 #   include "shaders/ComposePS.hlsl.dxil.h"
@@ -143,6 +145,7 @@
 #   include "shaders/VideoInterfacePSPixel.hlsl.metal.h"
 #   include "shaders/VideoInterfacePSBox.hlsl.metal.h"
 #   include "shaders/VideoInterfacePSHdrCompose.hlsl.metal.h"
+#   include "shaders/VideoInterfacePSBicubic.hlsl.metal.h"
 #   include "shaders/FullScreenVS.hlsl.metal.h"
 #   include "shaders/Im3DVS.hlsl.metal.h"
 #   include "shaders/ComposePS.hlsl.metal.h"
@@ -595,6 +598,7 @@ namespace RT64 {
             std::unique_ptr<RenderShader> pixelShader = device->createShader(CREATE_SHADER_INPUTS(VideoInterfacePSPixelBlobDXIL, VideoInterfacePSPixelBlobSPIRV, VideoInterfacePSPixelBlobMSL, "PSMain", shaderFormat));
             std::unique_ptr<RenderShader> boxShader = device->createShader(CREATE_SHADER_INPUTS(VideoInterfacePSBoxBlobDXIL, VideoInterfacePSBoxBlobSPIRV, VideoInterfacePSBoxBlobMSL, "PSMain", shaderFormat));
             std::unique_ptr<RenderShader> hdrComposeShader = device->createShader(CREATE_SHADER_INPUTS(VideoInterfacePSHdrComposeBlobDXIL, VideoInterfacePSHdrComposeBlobSPIRV, VideoInterfacePSHdrComposeBlobMSL, "PSMain", shaderFormat));
+            std::unique_ptr<RenderShader> bicubicShader = device->createShader(CREATE_SHADER_INPUTS(VideoInterfacePSBicubicBlobDXIL, VideoInterfacePSBicubicBlobSPIRV, VideoInterfacePSBicubicBlobMSL, "PSMain", shaderFormat));
 
             VideoInterfaceDescriptorSet nearestDescriptorSet(samplerLibrary.nearest.borderBorder.get());
             VideoInterfaceDescriptorSet linearDescriptorSet(samplerLibrary.linear.borderBorder.get());
@@ -627,6 +631,11 @@ namespace RT64 {
             pipelineDesc.pipelineLayout = videoInterfacePixel.pipelineLayout.get();
             videoInterfacePixel.pipeline = device->createGraphicsPipeline(pipelineDesc);
 
+            videoInterfaceBicubic.pipelineLayout = layoutBuilder.create(device);
+            pipelineDesc.pixelShader = bicubicShader.get();
+            pipelineDesc.pipelineLayout = videoInterfaceBicubic.pipelineLayout.get();
+            videoInterfaceBicubic.pipeline = device->createGraphicsPipeline(pipelineDesc);
+
             // [wcw crt] Box-filtered offscreen variant for the CRT filter's source image.
             videoInterfaceBox.pipelineLayout = layoutBuilder.create(device);
             pipelineDesc.pixelShader = boxShader.get();
@@ -644,6 +653,11 @@ namespace RT64 {
             pipelineDesc.pixelShader = pixelShader.get();
             pipelineDesc.pipelineLayout = videoInterfacePixelHdr.pipelineLayout.get();
             videoInterfacePixelHdr.pipeline = device->createGraphicsPipeline(pipelineDesc);
+
+            videoInterfaceBicubicHdr.pipelineLayout = layoutBuilder.create(device);
+            pipelineDesc.pixelShader = bicubicShader.get();
+            pipelineDesc.pipelineLayout = videoInterfaceBicubicHdr.pipelineLayout.get();
+            videoInterfaceBicubicHdr.pipeline = device->createGraphicsPipeline(pipelineDesc);
 
             videoInterfaceHdrCompose.pipelineLayout = layoutBuilder.create(device);
             pipelineDesc.pixelShader = hdrComposeShader.get();

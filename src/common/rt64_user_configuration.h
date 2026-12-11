@@ -45,6 +45,7 @@ namespace RT64 {
             Nearest,
             Linear,
             AntiAliasedPixelScaling,
+            Bicubic,
             OptionCount
         };
 
@@ -90,6 +91,8 @@ namespace RT64 {
         double resolutionMultiplier;
         int downsampleMultiplier;
         Filtering filtering;
+        // [wcw] Unsharp-mask strength for the Bicubic present filter (0 = off).
+        float presentSharpen;
         AspectRatio aspectRatio;
         double aspectTarget;
         AspectRatio extAspectRatio;
@@ -143,7 +146,8 @@ namespace RT64 {
     NLOHMANN_JSON_SERIALIZE_ENUM(UserConfiguration::Filtering, {
         { UserConfiguration::Filtering::Nearest, "Nearest" },
         { UserConfiguration::Filtering::Linear, "Linear" },
-        { UserConfiguration::Filtering::AntiAliasedPixelScaling, "AntiAliasedPixelScaling" }
+        { UserConfiguration::Filtering::AntiAliasedPixelScaling, "AntiAliasedPixelScaling" },
+        { UserConfiguration::Filtering::Bicubic, "Bicubic" }
     });
 
     NLOHMANN_JSON_SERIALIZE_ENUM(UserConfiguration::Upscale2D, {

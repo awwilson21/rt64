@@ -27,6 +27,8 @@ namespace RT64 {
             uint32_t textureWidth = 0;
             uint32_t textureHeight = 0;
             UserConfiguration::Filtering filtering = UserConfiguration::Filtering::Linear;
+            // [wcw] Unsharp-mask strength for the Bicubic filter (0 = off).
+            float sharpen = 0.0f;
             const VI *vi = nullptr;
             bool removeBlackBorders = false;
 

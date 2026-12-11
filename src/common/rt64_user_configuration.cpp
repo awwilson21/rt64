@@ -17,6 +17,7 @@ namespace RT64 {
         j["resolutionMultiplier"] = cfg.resolutionMultiplier;
         j["downsampleMultiplier"] = cfg.downsampleMultiplier;
         j["filtering"] = cfg.filtering;
+       j["presentSharpen"] = cfg.presentSharpen;
         j["aspectRatio"] = cfg.aspectRatio;
         j["aspectTarget"] = cfg.aspectTarget;
         j["extAspectRatio"] = cfg.extAspectRatio;
@@ -40,6 +41,7 @@ namespace RT64 {
         cfg.resolutionMultiplier = j.value("resolutionMultiplier", defaultCfg.resolutionMultiplier);
         cfg.downsampleMultiplier = j.value("downsampleMultiplier", defaultCfg.downsampleMultiplier);
         cfg.filtering = j.value("filtering", defaultCfg.filtering);
+        cfg.presentSharpen = j.value("presentSharpen", defaultCfg.presentSharpen);
         cfg.aspectRatio = j.value("aspectRatio", defaultCfg.aspectRatio);
         cfg.aspectTarget = j.value("aspectTarget", defaultCfg.aspectTarget);
         cfg.extAspectRatio = j.value("extAspectRatio", defaultCfg.extAspectRatio);
@@ -71,6 +73,7 @@ namespace RT64 {
         resolutionMultiplier = 2.0f;
         downsampleMultiplier = 1;
         filtering = Filtering::AntiAliasedPixelScaling;
+        presentSharpen = 0.35f;
         aspectRatio = AspectRatio::Original;
         aspectTarget = 16.0f / 9.0f;
         extAspectRatio = AspectRatio::Original;
@@ -102,6 +105,7 @@ namespace RT64 {
         aspectTarget = std::clamp<double>(aspectTarget, 0.1f, 100.0f);
         extAspectTarget = std::clamp<double>(extAspectTarget, 0.1f, 100.0f);
         refreshRateTarget = std::clamp<int>(refreshRateTarget, 10, 1000);
+        presentSharpen = std::clamp<float>(presentSharpen, 0.0f, 1.0f);
 
         if (!isGraphicsAPISupported(graphicsAPI)) {
             graphicsAPI = GraphicsAPI::Automatic;

@@ -197,6 +197,7 @@ namespace RT64 {
         bool removeBlackBorders;
         UserConfiguration::RefreshRate refreshRate;
         UserConfiguration::Filtering filtering;
+        float presentSharpen = 0.0f;
         uint32_t viOriginalRate;
         uint32_t targetRate;
         UserConfiguration::Resolution wcwDdResolution;
@@ -210,12 +211,36 @@ namespace RT64 {
             removeBlackBorders = ext.sharedResources->enhancementConfig.presentation.removeBlackBorders;
             refreshRate = ext.sharedResources->userConfig.refreshRate;
             filtering = ext.sharedResources->userConfig.filtering;
+            presentSharpen = ext.sharedResources->userConfig.presentSharpen;
             viOriginalRate = ext.sharedResources->viOriginalRate;
             targetRate = ext.sharedResources->targetRate;
             wcwDdResolution = ext.sharedResources->userConfig.resolution;
             wcwDdAspect = ext.sharedResources->userConfig.aspectRatio;
             wcwDdMsaa = ext.sharedResources->userConfig.antialiasing;
             wcwDdDownsample = ext.sharedResources->userConfig.downsampleMultiplier;
+        }
+
+        // [wcw] Diagnostic overrides: WCW_FILTERING=bicubic|linear|nearest|pixel, WCW_PRESENT_SHARPEN=<0..1>.
+        {
+            static const int wcwFilteringOverride = []() {
+                const char *e = getenv("WCW_FILTERING");
+                if (e == nullptr) return -1;
+                if (strcmp(e, "bicubic") == 0) return static_cast<int>(UserConfiguration::Filtering::Bicubic);
+                if (strcmp(e, "linear") == 0) return static_cast<int>(UserConfiguration::Filtering::Linear);
+                if (strcmp(e, "nearest") == 0) return static_cast<int>(UserConfiguration::Filtering::Nearest);
+                if (strcmp(e, "pixel") == 0) return static_cast<int>(UserConfiguration::Filtering::AntiAliasedPixelScaling);
+                return -1;
+            }();
+            if (wcwFilteringOverride >= 0) {
+                filtering = static_cast<UserConfiguration::Filtering>(wcwFilteringOverride);
+            }
+            static const float wcwSharpenOverride = []() {
+                const char *e = getenv("WCW_PRESENT_SHARPEN");
+                return (e != nullptr) ? static_cast<float>(atof(e)) : -1.0f;
+            }();
+            if (wcwSharpenOverride >= 0.0f) {
+                presentSharpen = std::clamp(wcwSharpenOverride, 0.0f, 1.0f);
+            }
         }
 
         RenderTarget *colorTarget = nullptr;
@@ -671,6 +696,7 @@ namespace RT64 {
                     renderParams.resolutionScale = colorTarget->resolutionScale;
                     renderParams.downsamplingScale = 1;
                     renderParams.filtering = filtering;
+                    renderParams.sharpen = (filtering == UserConfiguration::Filtering::Bicubic) ? presentSharpen : 0.0f;
                     renderParams.vi = &present.screenVI;
                     renderParams.removeBlackBorders = removeBlackBorders;
 
