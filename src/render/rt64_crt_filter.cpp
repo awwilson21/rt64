@@ -182,6 +182,7 @@ namespace RT64 {
         libra_instance_t libra = {};
 
         uint64_t appliedVersion = 0;
+        bool unavailableLogged = false;
         Settings settings;
         std::string guestPreset;
         // [wcw hdr] Adaptive mask: the preset's own mask strength, and what's applied for the display.
@@ -471,6 +472,10 @@ namespace RT64 {
             appliedVersion = version;
             settings = next;
             if (!settings.enabled || (backend == CrtBackend::None)) {
+                if (settings.enabled && (backend == CrtBackend::None) && !unavailableLogged) {
+                    unavailableLogged = true;
+                    fprintf(stderr, "[wcw crt] CRT filter requested (%s) but this platform has no Vulkan/D3D12 present backend (Metal); ignoring.\n", settings.preset.c_str());
+                }
                 // [wcw hdr] HDR Picture's Auto goes back to desktop brightness without the filter.
                 HdrOutput::setCrtState(WcwLogic::HdrCrt());
                 return;
