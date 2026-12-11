@@ -1568,13 +1568,21 @@ namespace RT64 {
                     // [wcw] DIAGNOSTIC: WCW_NO_INTERP=1 disables interpolated-frame generation, to
                     // test whether the black flicker frames are produced by the interpolation path.
                     static const bool wcwNoInterp = getenv("WCW_NO_INTERP") != nullptr;
-                    // [wcw fix] MSAA + interpolation used to be suppressed here because the
-                    // generated frames tore (partly-drawn targets presented early). Root cause
-                    // was the publish logic below: with MSAA the run-layer publish gate was
-                    // skipped, so a multi-layer frame was published after layer 1. With that
-                    // fixed (publish at the run's last layer on both paths), interpolated
-                    // generation runs with MSAA on as well. WCW_NO_INTERP=1 still disables it.
-                    generateInterpolatedFrames = !workload.paused && displayRateAboveOriginal && !interpolationTargetKey.isEmpty() && !wcwNoInterp && !multiLayerComposite;
+                    // [wcw] MSAA + interpolation flickers (generated frames alternate with the
+                    // real MSAA frame): verified steady with WCW_NO_INTERP=1 + MSAA on, flashing
+                    // with both on. Until the generation/present interaction is root-caused,
+                    // don't generate interpolated frames while MSAA is active. (The publish-at-
+                    // last-layer fix below helps but did not fully eliminate the flicker in
+                    // gameplay, so the suppression stays.)
+                    const bool wcwMsaaActive = ext.sharedResources->renderTargetManager.multisampling.sampleCount > 1;
+                    generateInterpolatedFrames = !workload.paused && displayRateAboveOriginal && !interpolationTargetKey.isEmpty() && !wcwNoInterp && !wcwMsaaActive && !multiLayerComposite;
+                    if (wcwMsaaActive && displayRateAboveOriginal && !interpolationTargetKey.isEmpty()) {
+                        static bool wcwMsaaInterpLogged = false;
+                        if (!wcwMsaaInterpLogged) {
+                            wcwMsaaInterpLogged = true;
+                            fprintf(stderr, "[wcw] frame interpolation suppressed while MSAA is active (flicker); MSAA off re-enables it\n");
+                        }
+                    }
 
                     // [wcw fix] Frame matching is running: enable the 60Hz behaviour elsewhere in the renderer.
                     RT64::wcwInterpActive.store(true, std::memory_order_relaxed);
