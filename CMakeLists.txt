@@ -448,6 +448,13 @@ if (WIN32)
     include_directories("${PROJECT_SOURCE_DIR}/src/contrib/dxc/inc")
 endif()
 
+if (APPLE)
+    # rt64_crt_filter.cpp uses librashader's Metal API (id<MTL...>) on Apple, which
+    # the vendored loader header only declares in ObjC++ translation units. This must
+    # be set before the target is created or the file keeps its .cpp language.
+    set_source_files_properties("${PROJECT_SOURCE_DIR}/src/render/rt64_crt_filter.cpp" PROPERTIES LANGUAGE OBJCXX)
+endif()
+
 if (${RT64_STATIC})
     add_library(rt64 STATIC ${SOURCES})
 else()
@@ -456,6 +463,12 @@ endif()
 
 set_target_properties(rt64 PROPERTIES OUTPUT_NAME "rt64")
 set_target_properties(rt64 PROPERTIES PREFIX "")
+
+if (APPLE)
+    # rt64_crt_filter.cpp (ObjC++ on Apple) includes plume_metal.h, which needs the
+    # metal-cpp headers plume otherwise keeps private.
+    target_include_directories(rt64 PRIVATE "${PROJECT_SOURCE_DIR}/src/contrib/plume/contrib/metal-cpp")
+endif()
 
 # Vendored imgui/implot memcpy/memset their own structs and the vendored nlohmann
 # json uses std::char_traits<unsigned char>, both deprecated/warned by current

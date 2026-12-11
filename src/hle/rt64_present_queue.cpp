@@ -177,6 +177,9 @@ namespace RT64 {
         else if (ext.createdGraphicsAPI == UserConfiguration::GraphicsAPI::Vulkan) {
             crtShaderFormat = RenderShaderFormat::SPIRV;
         }
+        else if (ext.createdGraphicsAPI == UserConfiguration::GraphicsAPI::Metal) {
+            crtShaderFormat = RenderShaderFormat::METAL;
+        }
 
         crtFilter = std::make_unique<CrtFilter>(nullptr, ext.device, crtShaderFormat);
         wcwGpuTimer.setup(ext.device);

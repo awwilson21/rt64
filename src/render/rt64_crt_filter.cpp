@@ -9,6 +9,13 @@
 #   include "plume_d3d12.h"
 #   define LIBRA_RUNTIME_D3D12
 #endif
+#if defined(__APPLE__) && defined(__OBJC__)
+#   define LIBRA_RUNTIME_METAL
+#   include "plume_metal.h"
+#endif
+#if defined(__APPLE__)
+#   include <mach-o/dyld.h>
+#endif
 #define LIBRA_RUNTIME_VULKAN
 #include "librashader/include/librashader_ld.h"
 
@@ -81,6 +88,20 @@ namespace RT64 {
         if ((length > 0) && (length < MAX_PATH)) {
             return std::filesystem::path(buffer).parent_path();
         }
+#   elif defined(__APPLE__)
+        // The process CWD is meaningless for a Finder/LaunchServices launch (it is "/"),
+        // so resolve from the executable path: a bundle ships crt/ in Contents/Resources,
+        // a bare build-dir binary has it next to the executable (CMake post-build copy).
+        char exePath[4096];
+        uint32_t size = sizeof(exePath);
+        if (_NSGetExecutablePath(exePath, &size) == 0) {
+            std::filesystem::path exeDir = std::filesystem::path(exePath).parent_path();
+            std::filesystem::path resourcesDir = exeDir.parent_path() / "Resources";
+            if (std::filesystem::is_directory(resourcesDir / "crt")) {
+                return resourcesDir;
+            }
+            return exeDir;
+        }
 #   endif
         return std::filesystem::current_path();
     }
@@ -123,7 +144,8 @@ namespace RT64 {
     enum class CrtBackend {
         None,
         D3D12,
-        Vulkan
+        Vulkan,
+        Metal
     };
 
     // A librashader filter chain on whichever backend RT64 runs on.
@@ -132,12 +154,20 @@ namespace RT64 {
         libra_d3d12_filter_chain_t d3d12 = nullptr;
 #   endif
         libra_vk_filter_chain_t vk = nullptr;
+#   if defined(__APPLE__) && defined(__OBJC__)
+        libra_mtl_filter_chain_t mtl = nullptr;
+#   endif
         // Set when creating or running the chain failed; it isn't retried until the settings change.
         bool failed = false;
 
         bool ready() const {
 #       if defined(_WIN32)
             if (d3d12 != nullptr) {
+                return !failed;
+            }
+#       endif
+#       if defined(__APPLE__) && defined(__OBJC__)
+            if (mtl != nullptr) {
                 return !failed;
             }
 #       endif
@@ -275,6 +305,11 @@ namespace RT64 {
                 if (chain.vk != nullptr) {
                     libra.vk_filter_chain_free(&chain.vk);
                 }
+#           if defined(__APPLE__) && defined(__OBJC__)
+                if (chain.mtl != nullptr) {
+                    libra.mtl_filter_chain_free(&chain.mtl);
+                }
+#           endif
             }
 
             chain = LibraChain();
@@ -291,6 +326,11 @@ namespace RT64 {
             if (chain.vk != nullptr) {
                 error = libra.vk_filter_chain_get_param(&chain.vk, name, &value);
             }
+#       if defined(__APPLE__) && defined(__OBJC__)
+            if (chain.mtl != nullptr) {
+                error = libra.mtl_filter_chain_get_param(&chain.mtl, name, &value);
+            }
+#       endif
 
             if (error != nullptr) {
                 logError((std::string("Reading parameter ") + name).c_str(), error);
@@ -310,6 +350,11 @@ namespace RT64 {
             if (chain.vk != nullptr) {
                 error = libra.vk_filter_chain_set_param(&chain.vk, name.c_str(), value);
             }
+#       if defined(__APPLE__) && defined(__OBJC__)
+            if (chain.mtl != nullptr) {
+                error = libra.mtl_filter_chain_set_param(&chain.mtl, name.c_str(), value);
+            }
+#       endif
 
             if (error != nullptr) {
                 logError(("Setting parameter " + name).c_str(), error);
@@ -366,6 +411,15 @@ namespace RT64 {
                 options.version = LIBRASHADER_CURRENT_VERSION;
                 error = libra.vk_filter_chain_create_deferred(&libraPreset, vulkan, vulkanCommandList->vk, &options, &chain.vk);
             }
+#       if defined(__APPLE__) && defined(__OBJC__)
+            if (backend == CrtBackend::Metal) {
+                MetalCommandQueue *metalQueue = static_cast<MetalCommandQueue *>(setupWorker->commandQueue.get());
+                MetalCommandList *metalCommandList = static_cast<MetalCommandList *>(setupWorker->commandList.get());
+                filter_chain_mtl_opt_t options = {};
+                options.version = LIBRASHADER_CURRENT_VERSION;
+                error = libra.mtl_filter_chain_create_deferred(&libraPreset, (id<MTLCommandQueue>)metalQueue->mtl, (id<MTLCommandBuffer>)metalCommandList->mtl, &options, &chain.mtl);
+            }
+#       endif
 
             setupWorker->commandList->end();
             setupWorker->execute();
@@ -374,6 +428,16 @@ namespace RT64 {
             if (libraPreset != nullptr) {
                 libra.preset_free(&libraPreset);
             }
+
+#       if defined(__APPLE__) && defined(__OBJC__)
+            if ((backend == CrtBackend::Metal) && (error == nullptr) && (chain.mtl == nullptr)) {
+                // The loader substitutes no-ops for symbols the loaded library lacks, so a
+                // build without the Metal runtime reports success with a null chain.
+                fprintf(stderr, "[wcw crt] librashader in this build has no Metal runtime (missing libra_mtl_filter_chain_create); CRT filter unavailable.\n");
+                chain.failed = true;
+                return false;
+            }
+#       endif
 
             if (error != nullptr) {
                 logError(("Creating the filter chain for " + presetPathU8).c_str(), error);
@@ -442,6 +506,31 @@ namespace RT64 {
                 vulkanCommandList->activeGraphicsPipelineLayout = nullptr;
                 vulkanCommandList->activeComputePipelineLayout = nullptr;
             }
+#       if defined(__APPLE__) && defined(__OBJC__)
+            if (chain.mtl != nullptr) {
+                MetalCommandList *metalCommandList = static_cast<MetalCommandList *>(commandList);
+
+                // librashader records its own encoders on this command buffer, so plume's
+                // encoder must be ended first (one encoder at a time per command buffer).
+                metalCommandList->endOtherEncoders(EncoderType::None);
+
+                frame_mtl_opt_t options = {};
+                options.version = LIBRASHADER_CURRENT_VERSION;
+                options.frame_direction = 1;
+                options.total_subframes = totalSubframes;
+                options.current_subframe = currentSubframe;
+                options.frames_per_second = 60.0f;
+                options.frametime_delta = 17;
+                error = libra.mtl_filter_chain_frame(&chain.mtl, (id<MTLCommandBuffer>)metalCommandList->mtl, chainFrameCount,
+                    (id<MTLTexture>)static_cast<ExtendedRenderTexture *>(input)->getTexture(),
+                    (id<MTLTexture>)static_cast<ExtendedRenderTexture *>(output)->getTexture(),
+                    &viewport, nullptr, &options);
+
+                // librashader bound its own pipelines/descriptors; make plume rebind its state.
+                metalCommandList->stateCache.reset();
+                metalCommandList->activeType = EncoderType::None;
+            }
+#       endif
 
             if (error != nullptr) {
                 // The chain is still referenced by this frame's commands; it's freed on the next rebuild.
@@ -474,7 +563,7 @@ namespace RT64 {
             if (!settings.enabled || (backend == CrtBackend::None)) {
                 if (settings.enabled && (backend == CrtBackend::None) && !unavailableLogged) {
                     unavailableLogged = true;
-                    fprintf(stderr, "[wcw crt] CRT filter requested (%s) but this platform has no Vulkan/D3D12 present backend (Metal); ignoring.\n", settings.preset.c_str());
+                    fprintf(stderr, "[wcw crt] CRT filter requested (%s) but no supported present backend on this platform; ignoring.\n", settings.preset.c_str());
                 }
                 // [wcw hdr] HDR Picture's Auto goes back to desktop brightness without the filter.
                 HdrOutput::setCrtState(WcwLogic::HdrCrt());
@@ -711,6 +800,11 @@ namespace RT64 {
         case RenderShaderFormat::SPIRV:
             impl->backend = CrtBackend::Vulkan;
             break;
+#   if defined(__APPLE__) && defined(__OBJC__)
+        case RenderShaderFormat::METAL:
+            impl->backend = CrtBackend::Metal;
+            break;
+#   endif
         default:
             impl->backend = CrtBackend::None;
             break;
