@@ -4,6 +4,8 @@
 
 #include "rt64_raster_shader.h"
 
+#include <cstdlib>
+
 #include "xxHash/xxh3.h"
 
 #include "shaders/RenderParams.hlsli.rw.h"
@@ -348,14 +350,14 @@ namespace RT64 {
     }
     
     RenderMultisampling RasterShader::generateMultisamplingPattern(RenderSampleCounts sampleCount, bool sampleLocationsSupported) {
-        // [wcw] WORKAROUND: force single-sampling. RenderDoc proved the game renders PERFECTLY
-        // into the MSAA target (the ASMIK logo is in the framebuffer), but the MSAA resolve the
-        // present blit samples comes out black — so with MSAA the screen shows nothing. Single
-        // sampling makes the blit sample the rendered texture directly. (Root-cause the resolve
-        // path later: RenderTarget::resolveTarget / recordRasterResolve.)
-        { static bool once = false; if (!once) { once = true;
-            fprintf(stderr, "[wcw][msaa] requested sampleCount=%d (forcing 1; see resolve workaround)\n", (int)sampleCount); } }
-        sampleCount = 1;
+        // [wcw] MSAA resolve fixed in plume (blit resolveTexture instead of the
+        // empty-render-pass trick, which produced black/flashing frames on
+        // Metal), so the requested sample count is honored again.
+        // WCW_MSAA_FORCE=<n> remains as a diagnostic override.
+        if (const char *forceMsaa = getenv("WCW_MSAA_FORCE")) {
+            sampleCount = static_cast<RenderSampleCounts>(atoi(forceMsaa));
+            fprintf(stderr, "[wcw][msaa] WCW_MSAA_FORCE override: sampleCount=%d\n", (int)sampleCount);
+        }
 #   if SAMPLE_LOCATIONS_REQUIRED
         if (!sampleLocationsSupported) {
             return RenderMultisampling();
