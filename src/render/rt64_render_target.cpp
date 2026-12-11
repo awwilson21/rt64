@@ -448,7 +448,7 @@ namespace RT64 {
         long scissorRight = long(ceil(targetLeft + targetWidth));
         long scissorBottom = long(ceil(targetTop + targetHeight));
         RenderViewport targetViewport = RenderViewport(targetLeft, targetTop, targetWidth, targetHeight);
-        RenderRect targetRect(scissorLeft, scissorTop, scissorRight, scissorBottom);
+        RenderRect targetRect(static_cast<int32_t>(scissorLeft), static_cast<int32_t>(scissorTop), static_cast<int32_t>(scissorRight), static_cast<int32_t>(scissorBottom));
         worker->commandList->setViewports(targetViewport);
         worker->commandList->setScissors(targetRect);
         worker->commandList->setPipeline(shaderRecord->pipeline.get());
@@ -641,7 +641,7 @@ namespace RT64 {
 
         const long expandedPixels = std::labs(long(scaledWidth) - nativeColorWidthClamped) / 2;
         const long nativeAlignment = std::max(lround(resolutionScale.y), 1L);
-        misalignmentX = (nativeAlignment - (expandedPixels % nativeAlignment)) % nativeAlignment;
+        misalignmentX = static_cast<uint32_t>((nativeAlignment - (expandedPixels % nativeAlignment)) % nativeAlignment);
     }
 
     hlslpp::float2 RenderTarget::computeFixedResolutionScale(uint32_t nativeWidth, hlslpp::float2 resolutionScale) {

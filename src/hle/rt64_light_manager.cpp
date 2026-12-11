@@ -111,7 +111,7 @@ namespace RT64 {
         int biggestDirLight = -1;
         for (size_t i = 0; i < directionalLights.size(); i++) {
             if (directionalLights[i].intensityTotal > biggestIntensity) {
-                biggestDirLight = i;
+                biggestDirLight = static_cast<int>(i);
                 biggestIntensity = directionalLights[i].intensityTotal;
             }
         }

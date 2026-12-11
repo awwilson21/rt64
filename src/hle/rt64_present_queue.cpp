@@ -1349,6 +1349,7 @@ namespace RT64 {
         const bool displayTiming = ext.device->getCapabilities().displayTiming;
         bool swapChainValid = !ext.swapChain->needsResize();
         while (presentThreadRunning) {
+            AutoreleasePoolScope wcwPool;
             {
                 std::unique_lock<std::mutex> cursorLock(cursorMutex);
                 auto hasWork = [&]() {

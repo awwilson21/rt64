@@ -111,14 +111,14 @@ namespace RT64 {
         }
 
         const FramebufferTile &fbTile = op.createTileCopy.fbTile;
-        const uint32_t tileWidth = std::clamp<long>(lround((fbTile.right - fbTile.left) * resolutionScale.x), 1L, RenderTarget::MaxDimension);
-        const uint32_t tileHeight = std::clamp<long>(lround((fbTile.bottom - fbTile.top) * resolutionScale.y), 1L, RenderTarget::MaxDimension);
+        const uint32_t tileWidth = static_cast<uint32_t>(std::clamp<long>(lround((fbTile.right - fbTile.left) * resolutionScale.x), 1L, RenderTarget::MaxDimension));
+        const uint32_t tileHeight = static_cast<uint32_t>(std::clamp<long>(lround((fbTile.bottom - fbTile.top) * resolutionScale.y), 1L, RenderTarget::MaxDimension));
         tileCopy.id = op.createTileCopy.id;
         tileCopy.address = op.createTileCopy.address;
         tileCopy.usedWidth = tileWidth;
         tileCopy.usedHeight = tileHeight;
-        tileCopy.left = std::clamp<long>(lround(fbTile.left * resolutionScale.x), 0, RenderTarget::MaxDimension);
-        tileCopy.top = std::clamp<long>(lround(fbTile.top * resolutionScale.y), 0, RenderTarget::MaxDimension);
+        tileCopy.left = static_cast<uint32_t>(std::clamp<long>(lround(fbTile.left * resolutionScale.x), 0, RenderTarget::MaxDimension));
+        tileCopy.top = static_cast<uint32_t>(std::clamp<long>(lround(fbTile.top * resolutionScale.y), 0, RenderTarget::MaxDimension));
         tileCopy.ulScaleS = true;
         tileCopy.ulScaleS = true;
         tileCopy.texelShift = { 0, 0 };
@@ -271,8 +271,8 @@ namespace RT64 {
             sampleScale = 1.0f / (1 << sizDifference);
         }
 
-        dstTileWidth = std::clamp<long>(dstTileWidth, 1L, RenderTarget::MaxDimension);
-        dstTileHeight = std::clamp<long>(dstTileHeight, 1L, RenderTarget::MaxDimension);
+        dstTileWidth = static_cast<uint32_t>(std::clamp<long>(dstTileWidth, 1L, RenderTarget::MaxDimension));
+        dstTileHeight = static_cast<uint32_t>(std::clamp<long>(dstTileHeight, 1L, RenderTarget::MaxDimension));
 
         TileCopy &dstTile = tileCopies[op.reinterpretTile.dstId];
         dstTile.id = op.reinterpretTile.dstId;
@@ -331,7 +331,7 @@ namespace RT64 {
         c.tlutFormat = (op.reinterpretTile.tlutHash != 0) ? (op.reinterpretTile.tlutFormat + 1) : 0;
         c.ditherOffset = dstTile.ditherOffset;
         c.ditherPattern = dstTile.ditherPattern;
-        c.ditherRandomSeed = uint32_t(writeTimestamp) + op.reinterpretTile.dstId;
+        c.ditherRandomSeed = static_cast<uint32_t>(uint32_t(writeTimestamp) + op.reinterpretTile.dstId);
         c.usesHDR = usesHDR;
         dispatch.srcTexture = srcTile.texture.get();
         dispatch.dstTexture = dstTile.texture.get();
@@ -992,7 +992,7 @@ namespace RT64 {
             for (const CommandListCopyRegion &copy : cmdListCopies.cmdListCopyRegions) {
                 renderWorker->commandList->setFramebuffer(copy.dstFramebuffer);
                 renderWorker->commandList->setViewports(RenderViewport(0.0f, 0.0f, copy.pushConstants.uvScale.x, copy.pushConstants.uvScale.y));
-                renderWorker->commandList->setScissors(RenderRect(0, 0, std::lround(copy.pushConstants.uvScale.x), std::lround(copy.pushConstants.uvScale.y)));
+                renderWorker->commandList->setScissors(RenderRect(0, 0, static_cast<int32_t>(std::lround(copy.pushConstants.uvScale.x)), static_cast<int32_t>(std::lround(copy.pushConstants.uvScale.y))));
                 if (copy.descriptorSet != lastDescriptorSet) {
                     renderWorker->commandList->setGraphicsDescriptorSet(copy.descriptorSet, 0);
                     lastDescriptorSet = copy.descriptorSet;

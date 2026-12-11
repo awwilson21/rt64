@@ -152,7 +152,7 @@ function(build_shader_msl_impl TARGETOBJ FILENAME TARGET_NAME OUTNAME)
             COMMAND spirv_cross_msl ${OUTNAME}.spv ${OUTNAME}.metal
             DEPENDS ${OUTNAME}.spv spirv_cross_msl)
     add_custom_command(OUTPUT ${OUTNAME}.ir
-            COMMAND xcrun -sdk macosx metal -o ${OUTNAME}.ir -c ${OUTNAME}.metal $<$<CONFIG:Debug>:-frecord-sources>
+            COMMAND xcrun -sdk macosx metal -o ${OUTNAME}.ir -c ${OUTNAME}.metal -Wno-unused-variable -Wno-unused-const-variable $<$<CONFIG:Debug>:-frecord-sources>
             DEPENDS ${OUTNAME}.metal)
     add_custom_command(OUTPUT ${OUTNAME}.metallib
             COMMAND xcrun -sdk macosx metallib ${OUTNAME}.ir -o ${OUTNAME}.metallib
@@ -388,7 +388,6 @@ set (SOURCES
     "${PROJECT_SOURCE_DIR}/src/render/rt64_geometry_mode.cpp"
     "${PROJECT_SOURCE_DIR}/src/render/rt64_look_at_processor.cpp"
     "${PROJECT_SOURCE_DIR}/src/render/rt64_native_target.cpp"
-    "${PROJECT_SOURCE_DIR}/src/render/rt64_optimus.cpp"
     "${PROJECT_SOURCE_DIR}/src/render/rt64_projection_processor.cpp"
     "${PROJECT_SOURCE_DIR}/src/render/rt64_raster_shader.cpp"
     "${PROJECT_SOURCE_DIR}/src/render/rt64_raster_shader_cache.cpp"
@@ -397,7 +396,6 @@ set (SOURCES
     "${PROJECT_SOURCE_DIR}/src/render/rt64_render_worker.cpp"
     "${PROJECT_SOURCE_DIR}/src/render/rt64_rsp_processor.cpp"
     "${PROJECT_SOURCE_DIR}/src/render/rt64_shader_common.cpp"
-    "${PROJECT_SOURCE_DIR}/src/render/rt64_shader_compiler.cpp"
     "${PROJECT_SOURCE_DIR}/src/render/rt64_shader_library.cpp"
     "${PROJECT_SOURCE_DIR}/src/render/rt64_texture_cache.cpp"
     "${PROJECT_SOURCE_DIR}/src/render/rt64_tile_processor.cpp"
@@ -458,6 +456,13 @@ endif()
 
 set_target_properties(rt64 PROPERTIES OUTPUT_NAME "rt64")
 set_target_properties(rt64 PROPERTIES PREFIX "")
+
+# Vendored imgui/implot memcpy/memset their own structs and the vendored nlohmann
+# json uses std::char_traits<unsigned char>, both deprecated/warned by current
+# clang and libc++; first-party rt64 sources have no warnings of these kinds.
+if (CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(rt64 PRIVATE -Wno-nontrivial-memcall -Wno-deprecated-declarations)
+endif()
 
 # Add common libraries.
 target_link_libraries(rt64 re-spirv)
@@ -523,6 +528,8 @@ if (WIN32)
     target_sources(rt64 PRIVATE
         "${PROJECT_SOURCE_DIR}/src/contrib/imgui/backends/imgui_impl_dx12.cpp"
         "${PROJECT_SOURCE_DIR}/src/contrib/imgui/backends/imgui_impl_win32.cpp"
+        "${PROJECT_SOURCE_DIR}/src/render/rt64_optimus.cpp"
+        "${PROJECT_SOURCE_DIR}/src/render/rt64_shader_compiler.cpp"
     )
     target_link_libraries(rt64
         delayimp.lib

@@ -136,7 +136,7 @@ namespace plainargs {
 
         // Will be one less than argc.
         uint32_t getArgumentCount() const {
-            return arguments.size();
+            return static_cast<uint32_t>(arguments.size());
         }
     };
 

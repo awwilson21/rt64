@@ -40,13 +40,13 @@ namespace RT64 {
             k.colorCombiner.H = (j.value("combine", 0ULL) >> 32ULL) & 0xFFFFFFFFULL;
         }
         else {
-            k.colorCombiner.L = j.value("combineL", 0UL);
-            k.colorCombiner.H = j.value("combineH", 0UL);
+            k.colorCombiner.L = j.value("combineL", 0u);
+            k.colorCombiner.H = j.value("combineH", 0u);
         }
 
-        k.otherMode.L = j.value("otherModeL", 0UL);
-        k.otherMode.H = j.value("otherModeH", 0UL);
-        k.geometryMode = j.value("geometryMode", 0UL);
+        k.otherMode.L = j.value("otherModeL", 0u);
+        k.otherMode.H = j.value("otherModeH", 0u);
+        k.geometryMode = j.value("geometryMode", 0u);
     }
 
     uint64_t DrawCallKey::hash() const {
@@ -87,9 +87,9 @@ namespace RT64 {
     }
 
     void from_json(const json &j, DrawCallMask &m) {
-        m.otherModeL = j.value("otherModeL", 0UL);
-        m.otherModeH = j.value("otherModeH", 0UL);
-        m.geometryMode = j.value("geometryMode", 0UL);
+        m.otherModeL = j.value("otherModeL", 0u);
+        m.otherModeH = j.value("otherModeH", 0u);
+        m.geometryMode = j.value("geometryMode", 0u);
         m.attribute = j.value("attribute", 0ULL);
     }
 

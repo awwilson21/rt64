@@ -49,10 +49,10 @@ namespace interop {
         e.depthDecalBias = j.value("depthDecalBias", 0.0f);
         e.shadowRayBias = j.value("shadowRayBias", 0.0f);
         e.selfLight = j.value("selfLight", float3(0.0f, 0.0f, 0.0f));
-        e.lightGroupMaskBits = j.value("lightGroupMaskBits", 0UL);
+        e.lightGroupMaskBits = j.value("lightGroupMaskBits", 0u);
         e.diffuseColorMix = j.value("diffuseColorMix", float4(0.0f, 0.0f, 0.0f, 0.0f));
         e.rspLightDiffuseMix = j.value("rspLightDiffuseMix", 0.0f);
-        e.enabledAttributes = j.value("enabledAttributes", 0L);
+        e.enabledAttributes = j.value("enabledAttributes", 0u);
     }
 };
 

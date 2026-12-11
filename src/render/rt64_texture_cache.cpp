@@ -437,6 +437,7 @@ namespace RT64 {
 
         std::vector<uint8_t> replacementBytes;
         while (threadRunning) {
+            AutoreleasePoolScope wcwPool;
             StreamDescription streamDesc;
 
             // Check the top of the queue or wait if it's empty.
@@ -980,7 +981,7 @@ namespace RT64 {
             break;
         case PNG_MAGIC: {
             int width, height;
-            stbi_uc *data = stbi_load_from_memory(fileBytes.data(), fileBytes.size(), &width, &height, nullptr, 4);
+            stbi_uc *data = stbi_load_from_memory(fileBytes.data(), static_cast<int>(fileBytes.size()), &width, &height, nullptr, 4);
             const TextureNameProvider *nameProvider = textureNameProvider();
             if ((data != nullptr) && separateAlpha && (nameProvider != nullptr)) {
                 // [wcw] The provider applies a pack's separate alpha file (common/rt64_texture_names.h).
@@ -1048,6 +1049,7 @@ namespace RT64 {
         bool replacementSeparateAlpha = false;
 
         while (uploadThreadRunning) {
+            AutoreleasePoolScope wcwPool;
             resolvedPathQueueCopy.clear();
             streamResultQueueCopy.clear();
             beforeCopyBarriers.clear();

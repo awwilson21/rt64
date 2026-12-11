@@ -165,6 +165,6 @@ namespace RT64 {
         bottomRightScissor = fromHDtoWindow(bottomRightScissor, hdSize, windowSize);
 
         viewport = RenderViewport(topLeftViewport.x, topLeftViewport.y, bottomRightViewport.x - topLeftViewport.x, bottomRightViewport.y - topLeftViewport.y);
-        scissor = RenderRect(lround(topLeftScissor.x), lround(topLeftScissor.y), lround(bottomRightScissor.x), lround(bottomRightScissor.y));
+        scissor = RenderRect(static_cast<int32_t>(lround(topLeftScissor.x)), static_cast<int32_t>(lround(topLeftScissor.y)), static_cast<int32_t>(lround(bottomRightScissor.x)), static_cast<int32_t>(lround(bottomRightScissor.y)));
     }
 };

@@ -1624,8 +1624,8 @@ namespace RT64 {
         const hlslpp::float3 *posScreen = workload.drawData.posScreen.data();
         const float *triPosFloats = workload.drawData.triPosFloats.data();
         uint32_t gameCallIndex = 0;
-        int32_t cursorRectX = std::lround(cursorPos[0] * 4.0f);
-        int32_t cursorRectY = std::lround(cursorPos[1] * 4.0f);
+        int32_t cursorRectX = static_cast<int32_t>(std::lround(cursorPos[0] * 4.0f));
+        int32_t cursorRectY = static_cast<int32_t>(std::lround(cursorPos[1] * 4.0f));
         for (uint32_t f = 0; f < workload.fbPairCount; f++) {
             const auto &fbPair = workload.fbPairs[f];
             for (uint32_t p = 0; p < fbPair.projectionCount; p++) {

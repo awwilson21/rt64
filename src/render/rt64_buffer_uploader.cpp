@@ -45,6 +45,7 @@ namespace RT64 {
         running = true;
 
         while (running) {
+            AutoreleasePoolScope wcwPool;
             std::unique_lock<std::mutex> queueLock(workMutex);
             workCondition.wait(queueLock, [this]() {
                 return !running || workAvailable;

@@ -36,6 +36,7 @@ namespace RT64 {
         threadRunning = true;
 
         while (threadRunning) {
+            AutoreleasePoolScope wcwPool;
             ShaderDescription shaderDesc;
             bool fromPriorityQueue = false;
             
@@ -177,6 +178,6 @@ namespace RT64 {
 
     uint32_t RasterShaderCache::shaderCount() {
         std::unique_lock<std::mutex> lock(GPUShadersMutex);
-        return GPUShaders.size();
+        return static_cast<uint32_t>(GPUShaders.size());
     }
 };

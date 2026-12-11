@@ -42,7 +42,7 @@ namespace interop {
         l.shadowOffset = j.value("shadowOffset", 5.0f);
         l.attenuationExponent = j.value("attenuationExponent", 1.0f);
         l.flickerIntensity = j.value("flickerIntensity", 0.0f);
-        l.groupBits = j.value("groupBits", 1UL);
+        l.groupBits = j.value("groupBits", 1u);
     }
 };
 

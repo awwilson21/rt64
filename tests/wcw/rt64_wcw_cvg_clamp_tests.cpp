@@ -4,7 +4,9 @@
 
 // [wcw] Unit tests for shared/rt64_wcw_cvg_clamp.h: the coverage a CVG_DST_CLAMP draw stores (aki-roadmap#209).
 
+#ifndef HLSL_CPU
 #define HLSL_CPU
+#endif
 #include "shared/rt64_wcw_cvg_clamp.h"
 
 #include <cmath>

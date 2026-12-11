@@ -51,7 +51,7 @@ namespace RT64 {
         std::filesystem::path path;
         nfdnchar_t *nfdPath = nullptr;
         std::vector<nfdnfilteritem_t> nfdFilters = convertFilters(filters);
-        nfdresult_t res = NFD_OpenDialogN(&nfdPath, nfdFilters.data(), nfdFilters.size(), nullptr);
+        nfdresult_t res = NFD_OpenDialogN(&nfdPath, nfdFilters.data(), static_cast<nfdfiltersize_t>(nfdFilters.size()), nullptr);
         if (res == NFD_OKAY) {
             path = std::filesystem::path(nfdPath);
             NFD_FreePathN(nfdPath);
@@ -67,7 +67,7 @@ namespace RT64 {
         std::filesystem::path path;
         nfdnchar_t *nfdPath = nullptr;
         std::vector<nfdnfilteritem_t> nfdFilters = convertFilters(filters);
-        nfdresult_t res = NFD_SaveDialogN(&nfdPath, nfdFilters.data(), nfdFilters.size(), nullptr, nullptr);
+        nfdresult_t res = NFD_SaveDialogN(&nfdPath, nfdFilters.data(), static_cast<nfdfiltersize_t>(nfdFilters.size()), nullptr, nullptr);
         if (res == NFD_OKAY) {
             path = std::filesystem::path(nfdPath);
             NFD_FreePathN(nfdPath);

@@ -133,7 +133,7 @@ namespace RT64 {
 
         // We can make a close estimate of the height the framebuffer will use by using the width
         // that was just fixed to eliminate interlacing.
-        size.y = lround(float(vRegion.vEnd - vRegion.vStart) / (2.0f * yScaleFloat() * (float(size.x) / float(width))));
+        size.y = static_cast<uint32_t>(lround(float(vRegion.vEnd - vRegion.vStart) / (2.0f * yScaleFloat() * (float(size.x) / float(width)))));
 
         if ((size.x > 0) && (size.y > 0)) {
             // Most of the time, the height is missing a few rows because the framebuffer is offset
@@ -143,7 +143,7 @@ namespace RT64 {
             const uint32_t ExtraRows = 2;
             const uint32_t Divisor = 4;
             size.y += ExtraRows;
-            size.y = lround(float(size.y) / Divisor) * Divisor;
+            size.y = static_cast<uint32_t>(lround(float(size.y) / Divisor) * Divisor);
             return size;
         } else {
             return hlslpp::uint2(0, 0);

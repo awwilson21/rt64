@@ -187,7 +187,7 @@ namespace RT64 {
     }
     
     uint32_t Framebuffer::bestDitherPattern() const {
-        return std::max_element(ditherPatterns.begin(), ditherPatterns.end()) - ditherPatterns.begin();
+        return static_cast<uint32_t>(std::max_element(ditherPatterns.begin(), ditherPatterns.end()) - ditherPatterns.begin());
     }
 
     // FramebufferTile

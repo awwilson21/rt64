@@ -176,8 +176,8 @@ namespace RT64 {
 
             int32_t left = static_cast<int32_t>(std::floor((computeOrigin(leftOrigin) + (rect.left(true) - computeOrigin(leftOrigin)) * aspectRatioScale) * resScale.x));
             int32_t right = static_cast<int32_t>(std::ceil((computeOrigin(rightOrigin) + (rect.right(true) - computeOrigin(rightOrigin)) * aspectRatioScale) * resScale.x));
-            int32_t top = lround(rect.top(true) * resScale.y);
-            int32_t bottom = lround(rect.bottom(true) * resScale.y);
+            int32_t top = static_cast<int32_t>(lround(rect.top(true) * resScale.y));
+            int32_t bottom = static_cast<int32_t>(lround(rect.bottom(true) * resScale.y));
             left = correctMisalignment(left, leftOrigin);
             right = correctMisalignment(right, rightOrigin);
             return RenderRect(left, top, right, bottom);

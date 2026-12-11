@@ -188,7 +188,7 @@ namespace RT64 {
 #   elif defined(__APPLE__)
         uint64_t tid;
         pthread_threadid_np(nullptr, &tid);
-        setup(windowHandle, listener, tid);
+        setup(windowHandle, listener, static_cast<uint32_t>(tid));
 #   else
         setup(windowHandle, listener, pthread_self());
 #   endif

@@ -1373,14 +1373,14 @@ namespace RT64 {
 
     void RSP::setOtherModeL(uint32_t size, uint32_t off, uint32_t data) {
         interop::OtherMode &otherMode = otherModeStack[otherModeStackSize - 1];
-        const uint32_t mask = (((uint64_t)(1) << size) - 1) << off;
+        const uint32_t mask = static_cast<uint32_t>((((uint64_t)(1) << size) - 1) << off);
         otherMode.L = (otherMode.L & (~mask)) | data;
         state->rdp->setOtherMode(otherMode.H, otherMode.L);
     }
 
     void RSP::setOtherModeH(uint32_t size, uint32_t off, uint32_t data) {
         interop::OtherMode &otherMode = otherModeStack[otherModeStackSize - 1];
-        const uint32_t mask = (((uint64_t)(1) << size) - 1) << off;
+        const uint32_t mask = static_cast<uint32_t>((((uint64_t)(1) << size) - 1) << off);
         otherMode.H = (otherMode.H & (~mask)) | data;
         state->rdp->setOtherMode(otherMode.H, otherMode.L);
     }

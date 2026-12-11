@@ -277,8 +277,8 @@ namespace RT64 {
             return false;
         }
 
-        for(size_t i = 0; i < 4; i++) {
-            for(size_t j = 0; j < 4; j++) {
+        for(int i = 0; i < 4; i++) {
+            for(int j = 0; j < 4; j++) {
                 LocalMatrix[i][j] /= LocalMatrix[3][3];
             }
         }
@@ -287,7 +287,7 @@ namespace RT64 {
         // an easy way to test for singularity of the upper 3x3 component.
         hlslpp::float4x4 PerspectiveMatrix(LocalMatrix);
 
-        for(size_t i = 0; i < 3; i++) {
+        for(int i = 0; i < 3; i++) {
             PerspectiveMatrix[i][3] = 0.0f;
         }
         PerspectiveMatrix[3][3] = 1.0f;
@@ -335,8 +335,8 @@ namespace RT64 {
         hlslpp::float3 Row[3], Pdum3;
 
         // Now get scale and shear.
-        for(size_t i = 0; i < 3; ++i) {
-            for(size_t j = 0; j < 3; ++j) {
+        for(int i = 0; i < 3; ++i) {
+            for(int j = 0; j < 3; ++j) {
                 Row[i][j] = LocalMatrix[i][j];
             }
         }
@@ -373,7 +373,7 @@ namespace RT64 {
         Pdum3 = cross(Row[1], Row[2]);
         coordinateFlip = dot(Row[0], Pdum3).x < 0.0f;
         if(coordinateFlip) {
-            for(size_t i = 0; i < 3; i++) {
+            for(int i = 0; i < 3; i++) {
                 scale[i] *= -1.0f;
                 Row[i] *= -1.0f;
             }

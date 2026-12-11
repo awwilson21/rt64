@@ -575,7 +575,7 @@ namespace RT64 {
                     chosenRt->resolutionScale = fixedResScale;
                     chosenRt->downsampleMultiplier = downsampleMultiplier;
                     chosenRt->misalignX = targetMisalignX;
-                    chosenRt->invMisalignX = (targetMisalignX > 0) ? (std::lround(fixedResScale.y) - targetMisalignX) : 0;
+                    chosenRt->invMisalignX = static_cast<int32_t>((targetMisalignX > 0) ? (std::lround(fixedResScale.y) - targetMisalignX) : 0);
 
                     assert((colorTarget != nullptr) || (depthTarget != nullptr));
                     return true;
@@ -1162,6 +1162,7 @@ namespace RT64 {
             setvbuf(stderr, nullptr, _IOFBF, 1 << 20);
         }
         while (threadsRunning) {
+            AutoreleasePoolScope wcwPool;
             {
                 std::unique_lock<std::mutex> cursorLock(cursorMutex);
                 cursorCondition.wait(cursorLock, [&]() {
@@ -2024,6 +2025,7 @@ namespace RT64 {
         const ShaderRecord &idle = ext.shaderLibrary->idle;
         RenderCommandList *commandList = ext.workloadGraphicsWorker->commandList.get();
         while (threadsRunning) {
+            AutoreleasePoolScope wcwPool;
             {
                 std::unique_lock<std::mutex> idleLock(idleMutex);
                 idleCondition.wait(idleLock, [&]() {

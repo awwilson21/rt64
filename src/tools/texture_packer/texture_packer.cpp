@@ -128,8 +128,8 @@ void compressionThread() {
         }
 
         output.zipPath = input.zipPath;
-        output.uncompressedSize = fileData.size();
-        output.checksum = mz_crc32(MZ_CRC32_INIT, fileData.data(), fileData.size());
+        output.uncompressedSize = static_cast<uint32_t>(fileData.size());
+        output.checksum = static_cast<uint32_t>(mz_crc32(MZ_CRC32_INIT, fileData.data(), fileData.size()));
 
         {
             std::unique_lock lock(outputQueueMutex);
@@ -197,7 +197,7 @@ bool extractLowMipsToStream(const std::filesystem::path &directoryPath, const st
     cacheHeader.height = std::max(ddsDescriptor.height >> mipStart, 1U);
     cacheHeader.dxgiFormat = ddsDescriptor.format;
     cacheHeader.mipCount = ddsDescriptor.numMips - mipStart;
-    cacheHeader.pathLength = relativePath.size();
+    cacheHeader.pathLength = static_cast<uint32_t>(relativePath.size());
 
     // Force texture's dimensions to be aligned to the block width and height.
     if ((cacheHeader.width % blockWidth) || (cacheHeader.height % blockHeight)) {
@@ -370,7 +370,7 @@ int main(int argc, char *argv[]) {
         }
 
         uint32_t processCount = 0;
-        uint32_t processTotal = resolvedPathSet.size();
+        uint32_t processTotal = static_cast<uint32_t>(resolvedPathSet.size());
         for (auto it : resolvedPathSet) {
             if (!extractLowMipsToStream(searchDirectory, it, lowMipCacheStream)) {
                 fprintf(stderr, "Failed to extract low mip to cache from file %s.", it.c_str());
