@@ -514,6 +514,30 @@ namespace RT64 {
                 // encoder must be ended first (one encoder at a time per command buffer).
                 metalCommandList->endOtherEncoders(EncoderType::None);
 
+                // Plume command buffers are created with unretained references, so every
+                // object an encoder touches must outlive the commit on its own. Plume's
+                // objects do (they are owned by RT64), but librashader's do not: each
+                // frame() creates fresh MTLTexture views of its inputs (and a new source
+                // view per pass) and releases them when frame() returns, before plume
+                // commits. Metal then asserts "command buffer references deallocated
+                // object" at commit, the present thread dies in the assert, and the game
+                // freezes on the first CRT present.
+                //
+                // Run the chain on its own retained-references command buffer instead:
+                // flush the plume segment recorded so far (the VI blit into the CRT
+                // source, the HDR stage clear), commit and wait for the chain's buffer,
+                // then begin a fresh plume segment for the compose/UI work that follows.
+                // Same-queue submission order plus the wait keep the segments ordered,
+                // and the present thread already waits for GPU completion after every
+                // present, so this adds no stall beyond the CRT pass itself.
+                metalCommandList->end();
+                metalCommandList->commit();
+
+                NS::AutoreleasePool *releasePool = NS::AutoreleasePool::alloc()->init();
+                MTL::CommandBuffer *crtCommandBuffer = metalCommandList->queue->mtl->commandBuffer();
+                crtCommandBuffer->retain();
+                releasePool->release();
+
                 frame_mtl_opt_t options = {};
                 options.version = LIBRASHADER_CURRENT_VERSION;
                 options.frame_direction = 1;
@@ -521,11 +545,16 @@ namespace RT64 {
                 options.current_subframe = currentSubframe;
                 options.frames_per_second = 60.0f;
                 options.frametime_delta = 17;
-                error = libra.mtl_filter_chain_frame(&chain.mtl, (id<MTLCommandBuffer>)metalCommandList->mtl, chainFrameCount,
+                error = libra.mtl_filter_chain_frame(&chain.mtl, (id<MTLCommandBuffer>)crtCommandBuffer, chainFrameCount,
                     (id<MTLTexture>)static_cast<ExtendedRenderTexture *>(input)->getTexture(),
                     (id<MTLTexture>)static_cast<ExtendedRenderTexture *>(output)->getTexture(),
                     &viewport, nullptr, &options);
 
+                crtCommandBuffer->commit();
+                crtCommandBuffer->waitUntilCompleted();
+                crtCommandBuffer->release();
+
+                metalCommandList->begin();
                 // librashader bound its own pipelines/descriptors; make plume rebind its state.
                 metalCommandList->stateCache.reset();
                 metalCommandList->activeType = EncoderType::None;
